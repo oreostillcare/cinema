@@ -29,10 +29,6 @@ export function useTitleMeta(data: any, isMovie: boolean, isTv: boolean, tmdbId:
 
   const trailer = useMemo(() => pickBestTrailer(data?.videos?.results ?? []), [data]);
 
-  const trailerEmbedUrl = useMemo(() => trailer?.key
-    ? `https://www.youtube-nocookie.com/embed/${trailer.key}?autoplay=1&mute=1&controls=0&rel=0&playsinline=1&loop=1&playlist=${trailer.key}&modestbranding=1&iv_load_policy=3`
-    : null, [trailer]);
-
   const trailerModalUrl = useMemo(() => trailer?.key
     ? `https://www.youtube-nocookie.com/embed/${trailer.key}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1&modestbranding=1`
     : null, [trailer]);
@@ -50,5 +46,5 @@ export function useTitleMeta(data: any, isMovie: boolean, isTv: boolean, tmdbId:
       .catch(() => {});
   }, [tmdbId, type]);
 
-  return { runtime, numberOfSeasons, rating, ratingSource: preferred.source, trailer, trailerEmbedUrl, trailerModalUrl, fullCast, logoUrl };
+  return { runtime, numberOfSeasons, rating, ratingSource: preferred.source, trailer, trailerModalUrl, fullCast, logoUrl };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { getTvSeason } from "../api/details";
 
 export type TmdbEpisode = {
@@ -8,103 +8,41 @@ export type TmdbEpisode = {
   still_path?: string | null;
   episode_number: number;
   air_date?: string;
+  runtime?: number | null;
 };
 
 export type TmdbSeason = { episodes?: TmdbEpisode[] };
 export type ErrorLike = { __error: true };
 
-export function useSeasonEpisodes(params: {
-  tmdbId: number;
-  enabled: boolean; 
-  seasonNumber: number;
-}) {
-  const { tmdbId, enabled, seasonNumber } = params;
-
-  const [seasonData, setSeasonData] = useState<TmdbSeason | ErrorLike | null>(null);
-  const [loadingSeason, setLoadingSeason] = useState(false);
-
+export function useSeasonEpisodes(tmdbId: number, seasonNumber: number) {
   const [seasonCache, setSeasonCache] = useState<Record<string, TmdbSeason | ErrorLike>>({});
   const cacheKey = `${tmdbId}:${seasonNumber}`;
-
-  const cacheRef = useRef(seasonCache);
-  useEffect(() => {
-    cacheRef.current = seasonCache;
-  }, [seasonCache]);
+  const seasonData = seasonCache[cacheKey] ?? null;
 
   useEffect(() => {
-    setSeasonCache({});
-    setSeasonData(null);
-    setLoadingSeason(false);
-  }, [tmdbId, enabled]);
-
-  const ensureSeasonLoaded = async (sn: number) => {
-    if (!enabled) return;
-    const key = `${tmdbId}:${sn}`;
-    if (cacheRef.current[key]) return;
-
-    try {
-      const s = (await getTvSeason(tmdbId, sn)) as TmdbSeason;
-      setSeasonCache((prev) => (prev[key] ? prev : { ...prev, [key]: s }));
-    } catch {
-      setSeasonCache((prev) => (prev[key] ? prev : { ...prev, [key]: { __error: true } }));
-    }
-  };
-
-  useEffect(() => {
-    if (!enabled) return;
-
+    if (seasonData) return;
     let cancelled = false;
 
-    const cached = cacheRef.current[cacheKey];
-    if (cached) {
-      setSeasonData(cached);
-      setLoadingSeason(false);
-      return;
-    }
-
-    setLoadingSeason(true);
-
-    (getTvSeason(tmdbId, seasonNumber) as Promise<TmdbSeason>)
-      .then((s) => {
-        if (cancelled) return;
-        setSeasonData(s);
-        setSeasonCache((prev) => ({ ...prev, [cacheKey]: s }));
-      })
-      .catch(() => {
-        if (cancelled) return;
-        const err = { __error: true } as ErrorLike;
-        setSeasonData(err);
-        setSeasonCache((prev) => ({ ...prev, [cacheKey]: err }));
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingSeason(false);
-      });
-
-    return () => {
-      cancelled = true;
+    const store = (season: TmdbSeason | ErrorLike) => {
+      if (!cancelled) {
+        setSeasonCache(previous => previous[cacheKey] ? previous : { ...previous, [cacheKey]: season });
+      }
     };
-  }, [cacheKey, enabled, tmdbId, seasonNumber]);
 
-  const resetCache = () => {
-    setSeasonCache({});
-    setSeasonData(null);
-    setLoadingSeason(false);
-  };
+    getTvSeason(tmdbId, seasonNumber)
+      .then(store)
+      .catch(() => store({ __error: true }));
 
-  const currentEpisodes = useMemo(() => {
-    const s = seasonData as any;
-    return (s?.episodes ?? []) as TmdbEpisode[];
-  }, [seasonData]);
+    return () => { cancelled = true; };
+  }, [cacheKey, seasonData, seasonNumber, tmdbId]);
 
-  return {
-    seasonData,
-    currentEpisodes,
-    loadingSeason,
+  function retrySeason() {
+    setSeasonCache(previous => {
+      const next = { ...previous };
+      delete next[cacheKey];
+      return next;
+    });
+  }
 
-    seasonCache,
-    setSeasonCache,
-    resetCache,
-
-    ensureSeasonLoaded,
-  };
+  return { seasonData, loadingSeason: !seasonData, setSeasonCache, retrySeason };
 }

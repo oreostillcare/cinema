@@ -1,7 +1,19 @@
 import { type SearchResult } from "../../api/tmdb";
 import { LiveRating } from "../ui/LiveRating";
 
-export type MediaCardVariant = "poster" | "backdrop";
+export type MediaCardVariant = "poster" | "backdrop" | "cinematic";
+
+export const mediaCardSizes = {
+  poster: { width: "w-[200px]", aspect: "aspect-[2/3]" },
+  backdrop: { width: "w-[260px] sm:w-[320px]", aspect: "aspect-video" },
+  cinematic: { width: "w-[82vw] sm:w-[42vw] lg:w-[clamp(25rem,29vw,36rem)]", aspect: "aspect-video" },
+} satisfies Record<MediaCardVariant, { width: string; aspect: string }>;
+
+const rankColors: Partial<Record<number, string>> = {
+  1: "from-[#fff0a8] to-[#c48629]",
+  2: "from-[#f3f7ff] to-[#8b9aaa]",
+  3: "from-[#f8cf9e] to-[#ad6a39]",
+};
 
 export function MediaCard({ item, onClick, rank, variant = "poster", imageLoading = "lazy" }: {
   item: SearchResult;
@@ -10,47 +22,60 @@ export function MediaCard({ item, onClick, rank, variant = "poster", imageLoadin
   variant?: MediaCardVariant;
   imageLoading?: "eager" | "lazy";
 }) {
-  const isBackdrop = variant === "backdrop";
-  const imageSrc = isBackdrop ? item.backdrop ?? item.poster : item.poster;
-  const rankLabel = rank?.toString().padStart(2, "0");
+  const cinematic = variant === "cinematic";
+  const imageSrc = variant === "poster" ? item.poster : item.backdrop ?? item.poster;
+  const { width, aspect } = mediaCardSizes[variant];
+  const rankColor = rank === undefined ? undefined : rankColors[rank];
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex-shrink-0 group/card text-left ${isBackdrop ? "w-[260px] sm:w-[320px]" : "w-[200px]"}`}
+      className={`relative flex-shrink-0 group/card text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${width} ${cinematic ? "overflow-hidden rounded-xl border border-white/15 bg-zinc-900" : "rounded-xl"}`}
     >
-      <div className="relative rounded-xl overflow-hidden ring-1 ring-white/10 group-hover/card:ring-white/30 transition-all duration-200 group-hover/card:scale-[1.02]">
+      <div className={`relative overflow-hidden ${aspect} ${cinematic ? "" : "rounded-xl ring-1 ring-white/10 group-hover/card:ring-white/30 transition-all duration-200 group-hover/card:scale-[1.02]"}`}>
         {imageSrc ? (
           <img
             src={imageSrc}
-            alt={item.title}
-            className={`w-full ${isBackdrop ? "aspect-video" : "aspect-[2/3]"} object-cover`}
+            alt=""
+            className={`absolute inset-0 h-full w-full object-cover ${cinematic ? "motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover/card:scale-[1.035]" : ""}`}
             loading={imageLoading}
             decoding="async"
           />
-        ) : (
-          <div className={`w-full ${isBackdrop ? "aspect-video" : "aspect-[2/3]"} bg-white/5 flex items-center justify-center text-xs text-zinc-500 p-2 text-center`}>
+        ) : !cinematic && (
+          <div aria-hidden="true" className="grid h-full place-items-center bg-white/5 p-2 text-center text-xs text-zinc-500">
             {item.title}
           </div>
         )}
-        {rank !== undefined && (
-          <div
-            className="absolute left-0 top-0 flex h-11 w-8 flex-col items-center justify-start bg-[#e50914] pt-1 text-white shadow-[0_6px_14px_rgba(0,0,0,0.35)]"
-            style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%)" }}
-            aria-label={`Top ${rank}`}
-          >
-            <span className="text-[8px] font-black leading-none tracking-wide">TOP</span>
-            <span className="text-[10px] font-black leading-tight">{rankLabel}</span>
-          </div>
-        )}
       </div>
-      <div className="mt-2.5 px-0.5">
-        <div className="text-white text-sm font-semibold truncate">{item.title}</div>
-        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-zinc-400 flex-wrap">
-          <LiveRating item={item} />
-          {item.year && <><span className="text-zinc-600">·</span><span>{item.year}</span></>}
-          <span className="text-zinc-600">·</span>
-          <span>{item.type === "tv" ? "TV Show" : "Movie"}</span>
+      <div className={cinematic
+        ? "absolute inset-0 flex items-end gap-2.5 bg-[linear-gradient(0deg,rgba(0,0,0,0.97),rgba(0,0,0,0.6)_25%,transparent_70%)] p-3.5 sm:p-4 xl:gap-4 xl:p-5"
+        : "mt-2.5 px-0.5"}
+      >
+        {rank !== undefined && (
+          <span className={`shrink-0 text-3xl leading-none font-black tracking-tight tabular-nums sm:text-4xl xl:text-5xl ${rankColor ? `bg-linear-to-b bg-clip-text text-transparent forced-colors:bg-none forced-colors:text-[CanvasText] ${rankColor}` : "text-white/80"}`}>
+            <span className="sr-only">Rank </span>{rank}
+          </span>
+        )}
+        <div className="min-w-0">
+          <div className={cinematic ? "line-clamp-2 text-lg font-bold leading-tight text-white sm:text-xl xl:text-2xl" : "truncate text-sm font-semibold text-white"}>
+            {item.title}
+          </div>
+          <div className={`flex flex-wrap items-center gap-1.5 ${cinematic ? "mt-1 text-xs text-zinc-300" : "mt-0.5 text-[11px] text-zinc-400"}`}>
+            {cinematic ? (
+              <>
+                {item.year && <span>{item.year}</span>}
+                <LiveRating item={item} separator={item.year ? "·" : undefined} />
+              </>
+            ) : (
+              <>
+                <LiveRating item={item} />
+                {item.year && <><span className="text-zinc-600">·</span><span>{item.year}</span></>}
+                <span className="text-zinc-600">·</span>
+                <span>{item.type === "tv" ? "TV Show" : "Movie"}</span>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </button>

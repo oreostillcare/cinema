@@ -1,40 +1,38 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { type SearchResult } from "../../api/tmdb";
 import { CardRow } from "./CardRow";
-import { MediaCard, type MediaCardVariant } from "../cards/MediaCard";
+import { MediaCard, mediaCardSizes, type MediaCardVariant } from "../cards/MediaCard";
 
 export function PosterCarousel({
   title,
   items,
   onOpen,
-  badge,
   rightContent,
   children,
   resetKey,
   positionKey,
-  scrollAmount,
   scrollItems,
   cardVariant = "poster",
-  sectionClassName = "px-4 sm:px-6 py-6",
+  sectionClassName = "px-[var(--home-gutter,1rem)] py-6 sm:px-[var(--home-gutter,1.5rem)]",
   loading = false,
 }: {
   title: ReactNode;
   items: SearchResult[];
   onOpen: (item: SearchResult) => void;
-  badge?: boolean;
   rightContent?: ReactNode;
   children?: ReactNode;
   resetKey?: unknown;
   positionKey?: string;
-  scrollAmount?: number;
   scrollItems?: number;
   cardVariant?: MediaCardVariant;
   sectionClassName?: string;
   loading?: boolean;
 }) {
-  const preloadPageSize = cardVariant === "backdrop" ? scrollItems ?? 4 : 0;
+  const cinematic = cardVariant === "cinematic";
+  const preloadPageSize = cardVariant === "poster" ? 0 : scrollItems ?? (cinematic ? 3 : 4);
   const initialEagerImageCount = preloadPageSize * 2;
   const [eagerImageCount, setEagerImageCount] = useState(initialEagerImageCount);
+  const { width, aspect } = mediaCardSizes[cardVariant];
 
   useEffect(() => {
     setEagerImageCount(initialEagerImageCount);
@@ -49,10 +47,10 @@ export function PosterCarousel({
 
   return (
     <section className={sectionClassName} aria-busy={loading}>
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-3">
-          <div className="w-1 h-5 rounded-full bg-[#e50914]" />
-          <h2 className="text-white font-bold text-base sm:text-lg">{title}</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="h-5 w-1 rounded-full bg-[#e50914]" />
+          <h2 className={`font-bold text-white ${cinematic ? "text-lg tracking-tight sm:text-2xl" : "text-base sm:text-lg"}`}>{title}</h2>
         </div>
         {rightContent}
       </div>
@@ -60,9 +58,9 @@ export function PosterCarousel({
       {loading && !items.length ? (
         <div role="status" aria-label="Loading titles" className="flex gap-4 overflow-hidden animate-pulse">
           {Array.from({ length: scrollItems ?? 4 }, (_, index) => (
-            <div key={index} aria-hidden="true" className={`flex-shrink-0 ${cardVariant === "backdrop" ? "w-[260px] sm:w-[320px]" : "w-[200px]"}`}>
-              <div className={`rounded-xl bg-white/5 ${cardVariant === "backdrop" ? "aspect-video" : "aspect-[2/3]"}`} />
-              <div className="mt-3 h-4 w-2/3 rounded bg-white/5" />
+            <div key={index} aria-hidden="true" className={`shrink-0 ${width}`}>
+              <div className={`rounded-xl bg-white/5 ${aspect}`} />
+              {!cinematic && <div className="mt-3 h-4 w-2/3 rounded bg-white/5" />}
             </div>
           ))}
         </div>
@@ -71,8 +69,8 @@ export function PosterCarousel({
           key={positionKey}
           resetKey={resetKey}
           positionKey={positionKey}
-          scrollAmount={scrollAmount}
           scrollItems={scrollItems}
+          pageByVisibleCards={cinematic}
           onScrollIntent={preloadMoreImages}
         >
           {items.map((item, idx) => (
@@ -80,7 +78,7 @@ export function PosterCarousel({
               key={`${item.type}:${item.id}`}
               item={item}
               onClick={() => onOpen(item)}
-              rank={badge ? idx + 1 : undefined}
+              rank={cinematic ? idx + 1 : undefined}
               variant={cardVariant}
               imageLoading={idx < eagerImageCount ? "eager" : "lazy"}
             />

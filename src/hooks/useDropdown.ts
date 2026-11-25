@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export function useDropdown() {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<{
+    left: number; top: number; anchorTop: number; anchorWidth: number; viewportWidth: number; viewportHeight: number;
+  } | null>(null);
 
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -12,7 +14,14 @@ export function useDropdown() {
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    setPos({ left: r.left, top: r.bottom + 6 });
+    setPos({
+      left: r.left,
+      top: r.bottom + 6,
+      anchorTop: r.top,
+      anchorWidth: r.width,
+      viewportWidth: document.documentElement.clientWidth,
+      viewportHeight: window.innerHeight,
+    });
   };
 
   useLayoutEffect(() => {

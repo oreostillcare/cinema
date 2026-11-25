@@ -32,6 +32,7 @@ export function SeasonDropdown({
       <button
         ref={btnRef}
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen(v => !v)}
         className="flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-semibold transition-colors"
       >
@@ -44,6 +45,7 @@ export function SeasonDropdown({
       {pos && createPortal(
         <div
           ref={listRef}
+          inert={!open}
           className="fixed rounded-xl overflow-hidden border border-white/[0.12] bg-[#1e1e1e]"
           style={{
             top: pos.top, left: pos.left,

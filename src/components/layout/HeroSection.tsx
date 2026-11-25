@@ -1,168 +1,157 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type SearchResult, getTitleImages } from "../../api/tmdb";
-import { StarIcon, PlayIcon, InfoIcon } from "../ui/Icons";
-import { useSlideshow } from "../../hooks/useSlideshow";
 import { getTvDetails } from "../../api/details";
 import { useLiveRating } from "../../hooks/useLiveRating";
+import { useSlideshow } from "../../hooks/useSlideshow";
+import { InfoIcon, PlayIcon } from "../ui/Icons";
+import { HeroDetails } from "./HeroDetails";
+import heroDetails from "./HeroDetails.module.css";
+import styles from "./HeroSection.module.css";
 
-export function HeroSection({ items, onPlay, onDetails }: {
+function titleKey(item: SearchResult) {
+  return `${item.type}:${item.id}`;
+}
+
+export function HeroSection({ items, onPlay, onDetails, rotationSuspended = false }: {
   items: SearchResult[];
   onPlay: (item: SearchResult) => void;
   onDetails: (item: SearchResult) => void;
+  rotationSuspended?: boolean;
 }) {
+  const top10 = items.slice(0, 10);
   const [logos, setLogos] = useState<Record<string, string | null>>({});
   const [seasonCounts, setSeasonCounts] = useState<Record<string, number | null>>({});
-
-  const top10 = useMemo(() => items.slice(0, 10), [items]);
-  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length);
-
-  function cacheKey(item: SearchResult) {
-    return `${item.type}:${item.id}`;
-  }
-
-  const prefetch = useCallback((item: SearchResult) => {
-    const key = cacheKey(item);
-    setLogos(prev => {
-      if (key in prev) return prev;
-      getTitleImages(item.type, item.id)
-        .then(d => setLogos(p => ({ ...p, [key]: d.logoUrl })))
-        .catch(() => setLogos(p => ({ ...p, [key]: null })));
-      return { ...prev, [key]: null };
-    });
-  }, []);
-
-  const prefetchSeasonCount = useCallback((item: SearchResult) => {
-    if (item.type !== "tv") return;
-    const key = cacheKey(item);
-    setSeasonCounts(prev => {
-      if (key in prev) return prev;
-      getTvDetails(item.id)
-        .then(d => setSeasonCounts(p => ({ ...p, [key]: typeof d.number_of_seasons === "number" ? d.number_of_seasons : null })))
-        .catch(() => setSeasonCounts(p => ({ ...p, [key]: null })));
-      return { ...prev, [key]: null };
-    });
-  }, []);
+  const [detailsFocused, setDetailsFocused] = useState(false);
+  const requestedTitles = useRef(new Set<string>());
+  const railRef = useRef<HTMLDivElement>(null);
+  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length, detailsFocused || rotationSuspended);
+  const active = top10[activeIdx];
+  const next = top10[(activeIdx + 1) % top10.length];
+  const previous = prevIdx === null ? null : top10[prevIdx];
+  const rating = useLiveRating(active?.type, active?.id, active ?? {});
 
   useEffect(() => {
-    if (!top10.length) return;
-    prefetch(top10[activeIdx]);
-    prefetchSeasonCount(top10[activeIdx]);
-    const next = top10[(activeIdx + 1) % top10.length];
-    if (next) {
-      prefetch(next);
-      prefetchSeasonCount(next);
-    }
-  }, [activeIdx, top10, prefetch, prefetchSeasonCount]);
+    for (const item of [active, next]) {
+      if (!item) continue;
+      const key = titleKey(item);
+      if (requestedTitles.current.has(key)) continue;
+      requestedTitles.current.add(key);
 
-  const active = top10[activeIdx];
-  const prev = prevIdx !== null ? top10[prevIdx] : null;
-  const rating = useLiveRating(active?.type, active?.id, active ?? {});
+      getTitleImages(item.type, item.id)
+        .then(({ logoUrl }) => setLogos(loaded => ({ ...loaded, [key]: logoUrl })))
+        .catch(() => {});
+
+      if (item.type === "tv") {
+        getTvDetails(item.id)
+          .then(details => setSeasonCounts(loaded => ({ ...loaded, [key]: details.number_of_seasons ?? null })))
+          .catch(() => {});
+      }
+    }
+  }, [active, next]);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    const poster = rail?.children[activeIdx];
+    if (!rail || !(poster instanceof HTMLElement)) return;
+
+    const posterEnd = poster.offsetLeft + poster.offsetWidth;
+    if (poster.offsetLeft < rail.scrollLeft) {
+      rail.scrollTo({ left: poster.offsetLeft });
+    } else if (posterEnd > rail.scrollLeft + rail.clientWidth) {
+      rail.scrollTo({ left: posterEnd - rail.clientWidth });
+    }
+  }, [activeIdx]);
 
   if (!active) return null;
 
-  const logoUrl = logos[cacheKey(active)] ?? null;
-  const hasRating = rating.value !== null && rating.value >= 1;
-  const numberOfSeasons = active.type === "tv" ? seasonCounts[cacheKey(active)] : null;
+  const key = titleKey(active);
+  const logoUrl = logos[key];
+  const seasonCount = seasonCounts[key];
+  const previousArt = previous?.backdrop ?? previous?.poster;
+  const artwork = active.backdrop ?? active.poster;
 
   return (
-    <>
-      <style>{`
-        @keyframes heroSlideIn {
-          from { opacity: 0; transform: scale(1.04); }
-          to   { opacity: 1; transform: scale(1); }
-        }
-        @keyframes heroSlideOut {
-          from { opacity: 1; transform: scale(1); }
-          to   { opacity: 0; transform: scale(0.97); }
-        }
-        @keyframes heroTextIn {
-          from { opacity: 0; transform: translateY(16px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
-
-      <section className="relative w-full overflow-hidden" style={{ height: "91vh", minHeight: 500 }}>
-
-        {prev && (
-          <div key={`out-${prevIdx}`} className="absolute inset-0" style={{ animation: "heroSlideOut 0.7s ease forwards", zIndex: 1 }}>
-            <img src={prev.backdrop ?? prev.poster ?? undefined} alt="" className="w-full h-full object-cover object-center" />
-            <div className="absolute inset-0" style={{ background: "linear-gradient(to right, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.05) 100%)" }} />
-            <div className="absolute inset-0" style={{ background: "linear-gradient(to top, #0a0a0a 0%, rgba(10,10,10,0.85) 18%, transparent 55%)" }} />
-            <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 20%)" }} />
-          </div>
+    <section className={styles.hero} aria-labelledby="home-top-ten">
+      <div className={styles.artwork} aria-hidden="true">
+        {previousArt && <img src={previousArt} alt="" className={previous?.backdrop ? undefined : styles.portraitBackdrop} />}
+        {artwork && (
+          <img
+            key={key}
+            src={artwork}
+            alt=""
+            className={`${previousArt ? styles.incoming : ""} ${active.backdrop ? "" : styles.portraitBackdrop}`}
+            fetchPriority={activeIdx === 0 ? "high" : "auto"}
+          />
         )}
+      </div>
 
-        <div key={`in-${activeIdx}`} className="absolute inset-0" style={{ animation: "heroSlideIn 0.7s ease forwards", zIndex: 2 }}>
-          <img src={active.backdrop ?? active.poster ?? undefined} alt="" className="w-full h-full object-cover object-center" loading="eager" />
-          <div className="absolute inset-0" style={{ background: "linear-gradient(to right, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.05) 100%)" }} />
-          <div className="absolute inset-0" style={{ background: "linear-gradient(to top, #0a0a0a 0%, rgba(10,10,10,0.85) 18%, transparent 55%)" }} />
-          <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 20%)" }} />
+      <div className={`${heroDetails.shell} ${styles.content}`}>
+        <div
+          className={styles.details}
+          key={key}
+          onFocusCapture={event => setDetailsFocused(event.target.matches(":focus-visible"))}
+          onBlurCapture={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setDetailsFocused(false);
+          }}
+        >
+          <HeroDetails
+            title={active.title}
+            logoUrl={logoUrl}
+            year={active.year}
+            type={active.type}
+            duration={seasonCount ? `${seasonCount} season${seasonCount === 1 ? "" : "s"}` : undefined}
+            genres={active.genres}
+            overview={active.overview}
+            rating={rating.value !== null && rating.value >= 1 ? { value: rating.value.toFixed(1), source: rating.source } : null}
+          >
+            <div className={heroDetails.actions}>
+              <button type="button" onClick={() => onPlay(active)} className={`${heroDetails.action} bg-white text-black hover:bg-zinc-200`}>
+                <PlayIcon size={19} /> Play
+              </button>
+              <button type="button" onClick={() => onDetails(active)} className={`${heroDetails.action} border border-white/25 bg-white/10 text-white hover:bg-white/20`}>
+                <InfoIcon /> Details
+              </button>
+            </div>
+          </HeroDetails>
         </div>
 
-        <div
-          key={`text-${activeIdx}`}
-          className="absolute bottom-0 left-0 z-10 px-10 sm:px-16 pb-14 max-w-2xl"
-          style={{ animation: "heroTextIn 0.6s ease 0.2s both", zIndex: 10 }}
-        >
-          {logoUrl ? (
-            <img src={logoUrl} alt={active.title} className="h-20 sm:h-28 w-auto object-contain mb-3 drop-shadow-2xl" style={{ maxWidth: "380px" }} />
-          ) : (
-            <h1 className="text-4xl sm:text-5xl font-black text-white leading-tight mb-3 tracking-tight">{active.title}</h1>
-          )}
-          <div className="flex items-center flex-wrap gap-2 mb-3 text-xs text-zinc-300">
-            {hasRating && (
-              <span className="flex items-center gap-1">
-                <StarIcon source={rating.source} />
-                <span className="text-yellow-400 font-semibold">{rating.value!.toFixed(1)}</span>
-              </span>
-            )}
-            {active.year && (
-              <>
-                {hasRating && <span className="text-zinc-600">|</span>}
-                <span>{active.year}</span>
-              </>
-            )}
-            {!!numberOfSeasons && (
-              <>
-                <span className="text-zinc-600">|</span>
-                <span>{numberOfSeasons} season{numberOfSeasons > 1 ? "s" : ""}</span>
-              </>
-            )}
-            {active.genres?.slice(0, 3).map(g => (
-              <span key={g} className="contents">
-                <span className="text-zinc-600">|</span>
-                <span>{g}</span>
-              </span>
+        <div className={styles.picker}>
+          <h2 id="home-top-ten" className="border-l-2 border-[#e50914] pl-2.5 text-sm font-bold sm:text-base">Top 10 Today</h2>
+          <div className={styles.rail} ref={railRef} role="group" aria-label="Featured titles">
+            {top10.map((item, index) => (
+              <button
+                key={titleKey(item)}
+                type="button"
+                className={styles.thumbnail}
+                aria-current={activeIdx === index ? "true" : undefined}
+                aria-label={`${index + 1}. ${item.title}`}
+                title={item.title}
+                onClick={() => goTo(index)}
+              >
+                <span className={styles.poster}>
+                  {(item.poster ?? item.backdrop) && <img src={item.poster ?? item.backdrop ?? undefined} alt="" decoding="async" />}
+                  <span className={styles.rank} aria-hidden="true">{index + 1}</span>
+                </span>
+                <span className={styles.caption}>{item.title}</span>
+              </button>
             ))}
           </div>
-          {active.overview && (
-            <p className="text-sm text-zinc-300/85 leading-relaxed mb-6 line-clamp-3 max-w-lg">{active.overview}</p>
-          )}
-          <div className="flex items-center gap-3">
-            <button onClick={() => onPlay(active)} className="flex items-center gap-2 bg-white text-black font-bold text-sm rounded-xl px-7 py-2.5 hover:bg-zinc-100 transition-all active:scale-95">
-              <PlayIcon size={15} /> Play
-            </button>
-            <button onClick={() => onDetails(active)} className="flex items-center gap-2 bg-white/10 backdrop-blur-sm border border-white/20 text-white font-semibold text-sm rounded-xl px-5 py-2.5 hover:bg-white/20 transition-all">
-              <InfoIcon /> See More
-            </button>
+        </div>
+        {top10.length > 1 && (
+          <div className={styles.pagination} role="group" aria-label="Slideshow navigation">
+            {top10.map((item, index) => (
+              <button
+                key={titleKey(item)}
+                type="button"
+                className={styles.dot}
+                aria-current={activeIdx === index ? "true" : undefined}
+                aria-label={`Show ${index + 1}. ${item.title}`}
+                onClick={() => goTo(index)}
+              />
+            ))}
           </div>
-        </div>
-
-        <div className="absolute bottom-6 right-10 z-10 flex items-center gap-1.5">
-          {top10.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => goTo(i)}
-              className="rounded-full transition-all duration-300 border-none cursor-pointer"
-              style={{
-                width: i === activeIdx ? 20 : 6,
-                height: 6,
-                background: i === activeIdx ? "white" : "rgba(255,255,255,0.3)",
-              }}
-            />
-          ))}
-        </div>
-      </section>
-    </>
+        )}
+      </div>
+    </section>
   );
 }

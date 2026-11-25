@@ -1,4 +1,8 @@
 @import "tailwindcss" source("../");
+:root {
+  --browse-gutter: clamp(1rem, 3.5vw, 4rem);
+}
+
 * {
   box-sizing: border-box;
 }

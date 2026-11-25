@@ -4,11 +4,21 @@ import { createTmdbClient } from "./tmdbClient";
 import { normalizeSearchResult, getKnownForScore } from "./tmdbTransforms";
 import { enrichRatings } from "./imdb/enrichment";
 import { getImdbTopRated } from "./imdb/top-rated";
+import { TMDB_PAGE_LIMIT } from "../catalogLists";
+import type { TmdbParams } from "./cache/keys";
 const IMG_BASE = "https://image.tmdb.org/t/p/w500";
 const IMG_BASE_ORIGINAL = "https://image.tmdb.org/t/p/original";
 
 function normalizeResults(results: any[], type?: "movie" | "tv") {
   return enrichRatings(results.filter(r => r.media_type !== "person"), type).map(normalizeSearchResult);
+}
+
+async function getListPage(path: string, page: number, type?: "movie" | "tv", params: TmdbParams = {}) {
+  const { data } = await createTmdbClient().get(path, { params: { ...params, page: page > 1 ? page : undefined } });
+  const results = normalizeResults(data?.results ?? [], type);
+  const lastPage = Math.min(Number(data?.total_pages ?? page), TMDB_PAGE_LIMIT);
+  const nextPage = Number(data?.page ?? page) === page && page < lastPage ? page + 1 : null;
+  return { results, nextPage };
 }
 
 export async function search(
@@ -35,16 +45,22 @@ export async function search(
 
 export async function getTrending(
   type: "all" | "movie" | "tv" = "all",
-  window: "day" | "week" = "day"
+  window: "day" | "week" = "day",
+  page = 1,
 ) {
   try {
-    const { data } = await createTmdbClient().get(`/trending/${type}/${window}`, {
-      params: { include_adult: false },
-    });
-    const results = normalizeResults(data?.results ?? [], type === "all" ? undefined : type);
-    return { results };
+    return await getListPage(`/trending/${type}/${window}`, page, type === "all" ? undefined : type, { include_adult: false });
   } catch (err: any) {
     throw ServiceError.internalServerError(`TMDB trending failed: ${err.message}`);
+  }
+}
+
+export async function getPopular(type: "movie" | "tv", page = 1) {
+  try {
+    return await getListPage(`/${type}/popular`, page, type);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unexpected error";
+    throw ServiceError.internalServerError(`TMDB popular failed: ${message}`);
   }
 }
 
@@ -192,17 +208,17 @@ export async function getImages(tmdbId: number, type: "movie" | "tv") {
   }
 }
 
-export async function getTopRated(type: "movie" | "tv") {
-  try {
-    const results = getImdbTopRated(type);
-    if (results.length) return { results, rankingSource: "imdb" as const };
-  } catch {
-    console.warn("Saved IMDb top-rated list could not be read; using TMDB top-rated fallback");
+export async function getTopRated(type: "movie" | "tv", page?: number) {
+  if (page === undefined) {
+    try {
+      const results = getImdbTopRated(type);
+      if (results.length) return { results, nextPage: 1, rankingSource: "imdb" as const };
+    } catch {
+      console.warn("Saved IMDb top-rated list could not be read; using TMDB top-rated fallback");
+    }
   }
   try {
-    const { data } = await createTmdbClient().get(`/${type}/top_rated`);
-    const results = normalizeResults(data?.results ?? [], type);
-    return { results, rankingSource: "tmdb" as const };
+    return { ...await getListPage(`/${type}/top_rated`, page ?? 1, type), rankingSource: "tmdb" as const };
   } catch (err: any) {
     throw ServiceError.internalServerError(`TMDB top rated failed: ${err.message}`);
   }
@@ -217,13 +233,11 @@ export async function getGenres(type: "movie" | "tv") {
   }
 }
 
-export async function discoverByGenre(type: "movie" | "tv", genreId: number) {
+export async function discoverByGenre(type: "movie" | "tv", genreId: number, page = 1) {
   try {
-    const { data } = await createTmdbClient().get(`/discover/${type}`, {
-      params: { with_genres: genreId, sort_by: "popularity.desc", include_adult: false },
+    return await getListPage(`/discover/${type}`, page, type, {
+      with_genres: genreId, sort_by: "popularity.desc", include_adult: false,
     });
-    const results = normalizeResults(data?.results ?? [], type);
-    return { results };
   } catch (err: any) {
     throw ServiceError.internalServerError(`TMDB discover failed: ${err.message}`);
   }

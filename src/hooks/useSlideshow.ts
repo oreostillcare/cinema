@@ -1,40 +1,43 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-export function useSlideshow(count: number, animationDurationMs = 700, autoRotateMs = 10000) {
-  const [activeIdx, setActiveIdx] = useState(0);
+export function useSlideshow(count: number, paused: boolean, animationDurationMs = 700, autoRotateMs = 10000) {
+  const [index, setIndex] = useState(0);
   const [prevIdx, setPrevIdx] = useState<number | null>(null);
-  const [animating, setAnimating] = useState(false);
   const animationTimeoutRef = useRef<number | null>(null);
+  const activeIdx = count ? index % count : 0;
 
-  function transitionTo(idx: number) {
-    if (idx === activeIdx) return;
+  const goTo = useCallback((idx: number) => {
+    if (count < 2) return;
+    const nextIdx = (idx + count) % count;
+    if (nextIdx === activeIdx) return;
     if (animationTimeoutRef.current !== null) {
       window.clearTimeout(animationTimeoutRef.current);
     }
     setPrevIdx(activeIdx);
-    setAnimating(true);
-    setActiveIdx(idx);
+    setIndex(nextIdx);
     animationTimeoutRef.current = window.setTimeout(() => {
       setPrevIdx(null);
-      setAnimating(false);
       animationTimeoutRef.current = null;
     }, animationDurationMs);
-  }
-
-  function goTo(idx: number) {
-    if (animating) return;
-    transitionTo(idx);
-  }
+  }, [activeIdx, animationDurationMs, count]);
 
   useEffect(() => {
-    if (count < 2) return;
-    const t = window.setTimeout(() => {
-      transitionTo((activeIdx + 1) % count);
-    }, autoRotateMs);
-    return () => window.clearTimeout(t);
-    // Preserve the original selection-driven fetch/timer cadence.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIdx, count]);
+    if (count < 2 || paused) return;
+
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (!motion.matches) timer = window.setTimeout(() => goTo(activeIdx + 1), autoRotateMs);
+    };
+
+    schedule();
+    motion.addEventListener("change", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      motion.removeEventListener("change", schedule);
+    };
+  }, [activeIdx, autoRotateMs, count, goTo, paused]);
 
   useEffect(() => {
     return () => {
@@ -44,5 +47,5 @@ export function useSlideshow(count: number, animationDurationMs = 700, autoRotat
     };
   }, []);
 
-  return { activeIdx, prevIdx, animating, goTo };
+  return { activeIdx, prevIdx, goTo };
 }

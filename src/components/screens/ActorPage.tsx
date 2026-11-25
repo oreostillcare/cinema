@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { usePersonDetails } from "../../hooks/usePersonDetails";
 import { type SearchResult } from "../../api/tmdb";
-import { ChevronLeft } from "../ui/Icons";
+import { BackButton } from "../ui/BackButton";
 import { PosterCarousel } from "../rows/PosterCarousel";
 
 const PROFILE_BASE = "https://image.tmdb.org/t/p/w300";
@@ -51,13 +51,8 @@ export default function ActorPage() {
   const openTitle = (item: SearchResult) => router.push(`/title/${item.type}/${item.id}`, { scroll: false });
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
-      <button
-        onClick={() => router.back()}
-        className="absolute top-4 left-4 sm:top-5 sm:left-6 z-10 w-9 h-9 flex items-center justify-center bg-black/40 hover:bg-black/70 backdrop-blur-sm border border-white/15 rounded-full text-white transition-all"
-      >
-        <ChevronLeft />
-      </button>
+    <div className="relative min-h-screen bg-[#0a0a0a] text-white">
+      <BackButton onClick={() => router.back()} />
 
       <div className="border-b border-white/[0.06]">
         <div className="mx-auto max-w-[1400px] px-5 sm:px-14 pt-16 sm:pt-20 pb-8 sm:pb-10">

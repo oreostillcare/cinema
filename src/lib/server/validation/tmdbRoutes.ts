@@ -1,4 +1,7 @@
 import Joi from "joi";
+import { TMDB_PAGE_LIMIT } from "../../catalogLists";
+
+const page = Joi.number().integer().min(1).max(TMDB_PAGE_LIMIT).optional();
 
 export const tmdbSearchQuerySchema = Joi.object({
   q: Joi.string().trim().min(1).required(),
@@ -8,7 +11,10 @@ export const tmdbSearchQuerySchema = Joi.object({
 export const tmdbTrendingQuerySchema = Joi.object({
   type: Joi.string().valid("all", "movie", "tv").optional(),
   window: Joi.string().valid("day", "week").optional(),
+  page,
 }).unknown(false);
+
+export const tmdbListQuerySchema = Joi.object({ page }).unknown(false);
 
 export const tmdbIdParamsSchema = Joi.object({
   tmdbId: Joi.number().integer().positive().required(),

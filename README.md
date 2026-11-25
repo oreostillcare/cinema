@@ -32,7 +32,7 @@ stream URLs. One process serves the interface and API.
 
 - Movie and TV discovery powered by TMDB
 - Auto-cycling hero slideshow with backdrop artwork and title logos
-- Top 10, trending, top-rated, and genre-based browsing sections
+- Top 10, trending, popular, top-rated, and genre-based browsing sections
 - Search overlay with movie and TV filters, debounced results, and recent
   searches stored locally in the browser
 - Detailed title pages with ratings, runtime, genres, overview, cast, trailers,
@@ -283,6 +283,7 @@ All application endpoints are served below `/api`.
 | `GET` | `/api/health/ping` | Check whether the backend is responding |
 | `GET` | `/api/tmdb/search?q={query}&type={type}` | Search movies, TV shows, or both |
 | `GET` | `/api/tmdb/trending?type={type}&window={window}` | Get daily or weekly trending titles |
+| `GET` | `/api/tmdb/popular/{type}` | Get movies or TV shows ranked by TMDB popularity |
 | `GET` | `/api/tmdb/movie/{tmdbId}` | Get movie details, credits, and videos |
 | `GET` | `/api/tmdb/tv/{tmdbId}` | Get TV details, credits, and videos |
 | `GET` | `/api/tmdb/tv/{tmdbId}/season/{season}` | Get a season and its episodes |
@@ -323,11 +324,17 @@ requests return a `400` response with the original Joi structure:
 ```
 
 Service errors retain their `{ "error": "..." }` body and HTTP status. Unknown
-query keys are rejected by search/trending. GET handlers also support HEAD;
+query keys are rejected by search and the ranked catalog endpoints. GET handlers also support HEAD;
 unsupported methods use the framework's 405 response. All TMDB requests use the
 shared SQLite cache below the Axios service. Handlers remain dynamic with
 `Cache-Control: no-store`; no Next.js fetch cache or independently expiring
 render cache stores metadata. Existing client state caches remain unchanged.
+
+Trending, Popular, Top Rated, and Discover by Genre accept an optional `page` from 1 to 500 and
+include `nextPage`, which is `null` at the end of the available results.
+Top Rated without a page starts with the prepared IMDb list when available.
+Explicit Top Rated pages use TMDB's ranking, which the See All view labels
+separately and deduplicates against the prepared IMDb titles.
 
 Title details and normalized cards add a backward-compatible `rating` field:
 
@@ -486,7 +493,7 @@ continue using their existing browser/CDN/provider paths.
 
 The local request inventory is: `/search/{type}`, `/trending/{type}/{window}`,
 `/movie/{id}`, `/tv/{id}`, `/tv/{id}/season/{season}`, recommendations, images,
-collections, top-rated lists, genres, discovery, person details with appended
+collections, popular and top-rated lists, genres, discovery, person details with appended
 combined credits, and movie/TV external IDs for ratings. The all-episodes service
 uses the same cached TV/season paths. Playback services do not use this cache.
 

@@ -1,16 +1,27 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../ui/Icons";
 import { getBrowsePosition, saveBrowsePosition } from "../../lib/browseState";
 
-export function CardRow({ children, scrollAmount = 640, scrollItems, resetKey, positionKey, onScrollIntent }: {
+export function CardRow({ children, scrollItems, pageByVisibleCards, resetKey, positionKey, onScrollIntent }: {
   children: ReactNode;
-  scrollAmount?: number;
   scrollItems?: number;
+  pageByVisibleCards?: boolean;
   resetKey?: unknown;
   positionKey?: string;
   onScrollIntent?: (dir: "left" | "right") => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScroll, setCanScroll] = useState(false);
+
+  useLayoutEffect(() => {
+    const row = scrollRef.current;
+    if (!row) return;
+    const measure = () => setCanScroll(row.scrollWidth > row.clientWidth);
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [children]);
 
   useLayoutEffect(() => {
     if (positionKey) {
@@ -29,24 +40,29 @@ export function CardRow({ children, scrollAmount = 640, scrollItems, resetKey, p
     const firstCard = row.firstElementChild;
     const gap = Number.parseFloat(window.getComputedStyle(row).columnGap) || 0;
     const itemWidth = firstCard?.getBoundingClientRect().width ?? 0;
-    const amount = scrollItems && itemWidth > 0
-      ? (itemWidth + gap) * scrollItems
-      : scrollAmount;
+    const step = itemWidth + gap;
+    const cardsPerPage = pageByVisibleCards && itemWidth > 0
+      ? Math.max(1, Math.floor((row.clientWidth + gap) / step))
+      : scrollItems;
+    const amount = cardsPerPage && itemWidth > 0 ? step * cardsPerPage : 640;
 
-    row.scrollBy({ left: dir === "left" ? -amount : amount, behavior: "smooth" });
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    row.scrollBy({ left: dir === "left" ? -amount : amount, behavior });
   };
+
+  const buttonClass = `absolute z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/90 text-white opacity-0 transition-opacity duration-200 group-hover/carousel:opacity-100 focus-visible:opacity-100 ${pageByVisibleCards ? "top-1/2" : "top-[38%]"}`;
 
   return (
     <div className="relative group/carousel">
-      <button onPointerEnter={() => onScrollIntent?.("left")} onClick={() => scroll("left")} className="absolute left-0 top-[38%] -translate-y-1/2 -translate-x-5 z-10 w-10 h-10 flex items-center justify-center bg-black/90 rounded-full border border-white/15 text-white opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200">
+      {canScroll && <button type="button" aria-label="Scroll titles left" onPointerEnter={() => onScrollIntent?.("left")} onClick={() => scroll("left")} className={`${buttonClass} ${pageByVisibleCards ? "left-2" : "left-0 -translate-x-2 sm:-translate-x-5"}`}>
         <ChevronLeft />
-      </button>
+      </button>}
       <div ref={scrollRef} onScroll={positionKey ? event => saveBrowsePosition(positionKey, event.currentTarget.scrollLeft) : undefined} className="flex gap-4 overflow-x-auto pb-2" style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
         {children}
       </div>
-      <button onPointerEnter={() => onScrollIntent?.("right")} onClick={() => scroll("right")} className="absolute right-0 top-[38%] -translate-y-1/2 translate-x-5 z-10 w-10 h-10 flex items-center justify-center bg-black/90 rounded-full border border-white/15 text-white opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200">
+      {canScroll && <button type="button" aria-label="Scroll titles right" onPointerEnter={() => onScrollIntent?.("right")} onClick={() => scroll("right")} className={`${buttonClass} ${pageByVisibleCards ? "right-2" : "right-0 translate-x-2 sm:translate-x-5"}`}>
         <ChevronRight />
-      </button>
+      </button>}
     </div>
   );
 }

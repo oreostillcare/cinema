@@ -31,17 +31,26 @@ export const searchTmdb = async (
   return res.data;
 };
 
-export interface TrendingResponse {
+export interface CatalogPageResponse {
   results: SearchResult[];
+  nextPage: number | null;
 }
 
 export const trendingTmdb = async (
   type: "all" | "movie" | "tv" = "all",
-  window: "day" | "week" = "day"
+  window: "day" | "week" = "day",
+  page?: number,
+  signal?: AbortSignal,
 ) => {
-  const res = await apiClient.get<TrendingResponse>("/tmdb/trending", {
-    params: { type, window },
+  const res = await apiClient.get<CatalogPageResponse>("/tmdb/trending", {
+    params: { type, window, page },
+    signal,
   });
+  return res.data;
+};
+
+export const popularTmdb = async (type: MediaType, page?: number, signal?: AbortSignal) => {
+  const res = await apiClient.get<CatalogPageResponse>(`/tmdb/popular/${type}`, { params: { page }, signal });
   return res.data;
 };
 
@@ -76,25 +85,24 @@ export const getTitleImages = async (type: "movie" | "tv", tmdbId: number) => {
   return res.data;
 };
 
-export interface TopRatedResponse {
-  results: SearchResult[];
+export interface TopRatedResponse extends CatalogPageResponse {
   rankingSource: "imdb" | "tmdb";
 }
 
-export const topRatedTmdb = async (type: "movie" | "tv") => {
-  const res = await apiClient.get<TopRatedResponse>(`/tmdb/top-rated/${type}`);
+export const topRatedTmdb = async (type: MediaType, page?: number, signal?: AbortSignal) => {
+  const res = await apiClient.get<TopRatedResponse>(`/tmdb/top-rated/${type}`, { params: { page }, signal });
   return res.data;
 };
 
 export type Genre = { id: number; name: string };
 
-export const getGenresTmdb = async (type: "movie" | "tv") => {
-  const res = await apiClient.get<{ genres: Genre[] }>(`/tmdb/genres/${type}`);
+export const getGenresTmdb = async (type: MediaType, signal?: AbortSignal) => {
+  const res = await apiClient.get<{ genres: Genre[] }>(`/tmdb/genres/${type}`, { signal });
   return res.data;
 };
 
-export const discoverByGenreTmdb = async (type: "movie" | "tv", genreId: number) => {
-  const res = await apiClient.get<{ results: SearchResult[] }>(`/tmdb/discover/${type}/${genreId}`);
+export const discoverByGenreTmdb = async (type: MediaType, genreId: number, page?: number, signal?: AbortSignal) => {
+  const res = await apiClient.get<CatalogPageResponse>(`/tmdb/discover/${type}/${genreId}`, { params: { page }, signal });
   return res.data;
 };
 

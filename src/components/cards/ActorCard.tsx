@@ -15,19 +15,19 @@ export function ActorCard({ actor }: { actor: Actor }) {
   return (
     <Link scroll={false} prefetch={false}
       href={`/actor/${actor.id}`}
-      className="flex items-center gap-4 bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] rounded-2xl px-5 py-4 transition-colors"
+      className="group flex min-h-full min-w-0 flex-col items-center gap-2.5 rounded-xl px-2 py-3 text-center transition-colors hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
     >
-      <div className="w-14 h-14 rounded-full overflow-hidden bg-zinc-800 flex-shrink-0 ring-1 ring-white/10">
+      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-zinc-800 ring-1 ring-white/15 transition-shadow group-hover:ring-white/40 sm:h-20 sm:w-20">
         {img ? (
-          <img src={img} alt={actor.name} className="w-full h-full object-cover" loading="lazy" />
+          <img src={img} alt="" className="h-full w-full object-cover object-[center_30%]" loading="lazy" decoding="async" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-sm text-zinc-500">?</div>
+          <div className="grid h-full place-items-center text-lg font-semibold text-zinc-400" aria-hidden="true">{actor.name.slice(0, 1)}</div>
         )}
       </div>
       <div className="min-w-0">
-        <div className="text-sm font-bold text-white truncate">{actor.name}</div>
+        <div className="line-clamp-2 text-sm leading-snug font-semibold text-white" title={actor.name}>{actor.name}</div>
         {actor.character && (
-          <div className="text-xs text-zinc-500 truncate mt-0.5">{actor.character}</div>
+          <div className="mt-0.5 line-clamp-2 text-xs text-zinc-400" title={actor.character}>{actor.character}</div>
         )}
       </div>
     </Link>

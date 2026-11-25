@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft } from "../ui/Icons";
+import { BackButton } from "../ui/BackButton";
 import { PlayerSourcePicker } from "../ui/PlayerSourcePicker";
 import { useTitleDetails } from "../../hooks/useTitleDetails";
 import { useProviderPlayback } from "../../hooks/useProviderPlayback";
-import { playerReturnTo } from "../../lib/playerNavigation";
+import { leavePlayer, playerReturnTo } from "../../lib/playerNavigation";
 import { recordRecentlyPlayed } from "../../lib/recentlyPlayed";
 
 export default function PlayerPage() {
@@ -48,11 +48,10 @@ export default function PlayerPage() {
   }, [title, playbackType, season, episode]);
   return (
     <div className="fixed inset-0 bg-black">
-      <button onClick={() => {
+      <BackButton hidden={isFullscreen} onClick={() => {
         const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-        router.replace(playerReturnTo(returnTo, playbackType, id), { scroll: false });
-      }} aria-label="Back"
-        className={`absolute top-5 left-6 z-50 w-9 h-9 flex items-center justify-center bg-black/40 hover:bg-black/70 backdrop-blur-sm border border-white/15 rounded-full text-white transition-all ${isFullscreen ? "opacity-0 pointer-events-none" : ""}`}><ChevronLeft /></button>
+        leavePlayer(playerReturnTo(returnTo, playbackType, id), router);
+      }} />
       {!isFullscreen && <PlayerSourcePicker providers={playback.providers} selectedId={playback.selected?.id ?? null} loading={playback.loading} onSelect={playback.select} />}
       {playback.loading ? <div role="status" className="flex h-full items-center justify-center text-sm text-zinc-300">Loading player…</div> : playback.error ? (
         <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-sm text-red-300"><p role="alert">{playback.error}</p><button onClick={() => void playback.refresh()} className="rounded-lg bg-white/10 px-4 py-2 text-white">Retry sources</button></div>

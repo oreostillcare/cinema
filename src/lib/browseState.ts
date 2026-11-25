@@ -1,7 +1,9 @@
 import type { Genre, MediaType } from "../api/tmdb";
+import { rememberPlayerOrigin } from "./playerNavigation";
 
 type BrowseSelection = {
   trendingType: MediaType;
+  popularType: MediaType;
   topRatedType: MediaType;
   genreType: MediaType;
   genre: Genre | null;
@@ -10,7 +12,7 @@ type BrowseSnapshot = { selection: BrowseSelection; positions: Record<string, nu
 
 const STORAGE_KEY = "xalonstream:browse:v1";
 export const defaultBrowseSelection: BrowseSelection = {
-  trendingType: "movie", topRatedType: "movie", genreType: "movie", genre: null,
+  trendingType: "movie", popularType: "movie", topRatedType: "movie", genreType: "movie", genre: null,
 };
 
 let selection = defaultBrowseSelection;
@@ -23,7 +25,6 @@ let currentPath = "";
 const listeners = new Set<() => void>();
 
 function clearStoredSnapshot() {
-  // Remove snapshots left by older versions; navigation state is now memory-only.
   try { window.sessionStorage.removeItem(STORAGE_KEY); } catch { /* storage is optional */ }
   try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* storage is optional */ }
 }
@@ -35,7 +36,8 @@ function initialize() {
   clearStoredSnapshot();
   window.addEventListener("popstate", () => {
     const destination = window.location.pathname;
-    restoreOnEntry = destination === "/" && currentPath.startsWith("/title/") && pendingReturn !== null;
+    restoreOnEntry = destination === "/" && pendingReturn !== null
+      && (currentPath.startsWith("/title/") || currentPath.startsWith("/browse/"));
     if (destination === "/") homeActive = false;
     currentPath = destination;
   }, { capture: true });
@@ -63,15 +65,21 @@ function enterHome() {
 
 export function trackBrowsePath(pathname: string) {
   initialize();
+  const isPlayer = pathname.startsWith("/play/");
+  if (isPlayer && !currentPath.startsWith("/play/")) rememberPlayerOrigin(currentPath);
   currentPath = pathname;
   if (pathname !== "/") homeActive = false;
-  if (pathname !== "/" && !pathname.startsWith("/title/")) pendingReturn = null;
+  if (pathname !== "/" && !pathname.startsWith("/title/") && !pathname.startsWith("/browse/") && !isPlayer) pendingReturn = null;
 }
 
-export function rememberBrowseForDetails() {
+export function rememberHomeBrowse() {
   enterHome();
   if (typeof window === "undefined" || window.location.pathname !== "/") return;
   pendingReturn = { selection: { ...selection }, positions: { ...positions, "home:page": window.scrollY } };
+}
+
+export function hasSavedHomeBrowse() {
+  return pendingReturn !== null;
 }
 
 export function getBrowseSelection() {
