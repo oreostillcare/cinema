@@ -22,11 +22,11 @@ stream URLs. One process serves the interface and API.
 
 ### Home page
 
-![Streaming App home page](preview/home.png)
+![Streaming App home page](preview/streaming_home.png)
 
 ### Details page
 
-![Streaming App details page](preview/details.png)
+![Streaming App details page](preview/streaming_details.png)
 
 ## Features
 
