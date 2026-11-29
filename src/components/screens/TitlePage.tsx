@@ -136,7 +136,7 @@ function TitleDetails({ type, tmdbId }: { type: string; tmdbId: number }) {
               {isTv ? (
                 <button type="button" onClick={jumpToEpisodes} className={primaryAction}><ChevronDown size={15} /> Episodes</button>
               ) : (
-                <Link scroll={false} prefetch={false} href={playerHref("movie", tmdbId, `/title/movie/${tmdbId}`)} className={primaryAction}>
+                <Link scroll={false} prefetch={false} href={playerHref("movie", tmdbId)} className={primaryAction}>
                   <PlayIcon size={19} /> Play
                 </Link>
               )}

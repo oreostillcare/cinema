@@ -2,8 +2,9 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../ui/Icons";
 import { getBrowsePosition, saveBrowsePosition } from "../../lib/browseState";
 
-export function CardRow({ children, scrollItems, pageByVisibleCards, resetKey, positionKey, onScrollIntent }: {
+export function CardRow({ children, className, scrollItems, pageByVisibleCards, resetKey, positionKey, onScrollIntent }: {
   children: ReactNode;
+  className?: string;
   scrollItems?: number;
   pageByVisibleCards?: boolean;
   resetKey?: unknown;
@@ -50,10 +51,11 @@ export function CardRow({ children, scrollItems, pageByVisibleCards, resetKey, p
     row.scrollBy({ left: dir === "left" ? -amount : amount, behavior });
   };
 
-  const buttonClass = `absolute z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/90 text-white opacity-0 transition-opacity duration-200 group-hover/carousel:opacity-100 focus-visible:opacity-100 ${pageByVisibleCards ? "top-1/2" : "top-[38%]"}`;
+  const arrowTop = pageByVisibleCards ? "top-[var(--card-row-arrow-top,50%)]" : "top-[var(--card-row-arrow-top,38%)]";
+  const buttonClass = `absolute z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/90 text-white opacity-0 transition-opacity duration-200 group-hover/carousel:opacity-100 focus-visible:opacity-100 ${arrowTop}`;
 
   return (
-    <div className="relative group/carousel">
+    <div className={`relative group/carousel ${className ?? ""}`}>
       {canScroll && <button type="button" aria-label="Scroll titles left" onPointerEnter={() => onScrollIntent?.("left")} onClick={() => scroll("left")} className={`${buttonClass} ${pageByVisibleCards ? "left-2" : "left-0 -translate-x-2 sm:-translate-x-5"}`}>
         <ChevronLeft />
       </button>}

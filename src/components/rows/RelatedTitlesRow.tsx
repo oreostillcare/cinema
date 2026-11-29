@@ -8,7 +8,10 @@ export function RelatedTitlesRow({ items, currentMovie }: {
   currentMovie?: number;
 }) {
   return (
-    <CardRow pageByVisibleCards>
+    <CardRow
+      pageByVisibleCards
+      className="[--related-card-width:min(68vw,19.5rem)] [--card-row-arrow-top:calc(var(--related-card-width)*9/32)] sm:[--related-card-width:min(36vw,19.5rem)] lg:[--related-card-width:min(21vw,19.5rem)]"
+    >
       {items.map(item => {
         const isCurrent = item.type === "movie" && item.id === currentMovie;
         const artwork = item.backdrop ?? item.poster;
@@ -20,7 +23,7 @@ export function RelatedTitlesRow({ items, currentMovie }: {
             key={`${item.type}:${item.id}`}
             href={`/title/${item.type}/${item.id}`}
             aria-current={isCurrent ? "page" : undefined}
-            className="group w-[68vw] max-w-[19.5rem] shrink-0 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:w-[36vw] lg:w-[21vw]"
+            className="group w-(--related-card-width) shrink-0 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
           >
             <div className={`relative aspect-video overflow-hidden rounded-xl border bg-zinc-900 transition-colors ${isCurrent ? "border-white/65" : "border-white/12 group-hover:border-white/35"}`}>
               {artwork && (

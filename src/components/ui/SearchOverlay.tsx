@@ -139,8 +139,7 @@ export function SearchOverlay({ open, onClose, onOpenTitle }: { open: boolean; o
 
   function handlePlay(item: SearchResult) {
     commit(q.trim());
-    const returnTo = window.location.pathname + window.location.search + window.location.hash;
-    router.push(playerHref(item.type, item.id, returnTo), { scroll: false });
+    router.push(playerHref(item.type, item.id), { scroll: false });
     onClose();
   }
 

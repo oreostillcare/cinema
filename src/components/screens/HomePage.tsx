@@ -144,7 +144,7 @@ export default function HomePage() {
       ) : mainItems.length > 0 ? (
         <HeroSection
           items={mainItems}
-          onPlay={(item) => router.push(playerHref(item.type, item.id, window.location.pathname + window.location.search + window.location.hash), { scroll: false })}
+          onPlay={(item) => router.push(playerHref(item.type, item.id), { scroll: false })}
           onDetails={openTitle}
           rotationSuspended={searchOpen || settingsOpen}
         />

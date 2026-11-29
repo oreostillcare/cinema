@@ -194,9 +194,8 @@ compatible default, then the first enabled compatible source in configured order
 Movie and TV preferences have separate localStorage keys. Private browsing or
 unavailable localStorage does not prevent playback. Source changes preserve the
 page, TMDB ID, season and episode but may restart playback position.
-The player's Back button returns directly to the page that opened playback,
-regardless of source changes or iframe history. Direct player links return to
-the current title's details page.
+The player's Back button opens the current movie or show's details page,
+regardless of where playback started, source changes, or iframe history.
 Disabled or incompatible sources are omitted. Lists refresh on window focus and visibility.
 Unchanged URLs keep their iframe; missing/deleted sources
 fall back safely, and no compatible sources produces a link back to the homepage.

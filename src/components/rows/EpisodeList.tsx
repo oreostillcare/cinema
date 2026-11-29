@@ -70,7 +70,7 @@ export function EpisodeList({ tmdbId, seasons, initialSeason, posterUrl }: {
                   <Link
                     scroll={false}
                     prefetch={false}
-                    href={playerHref("tv", tmdbId, `/title/tv/${tmdbId}`, episode.season, episode.episode)}
+                    href={playerHref("tv", tmdbId, episode.season, episode.episode)}
                     className="group flex items-center gap-3 px-3 py-3 transition-colors hover:bg-white/[0.045] focus-visible:bg-white/[0.045] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:gap-5 sm:px-5"
                   >
                     <span className="relative aspect-video w-[28%] max-w-44 shrink-0 overflow-hidden rounded-lg bg-zinc-800 ring-1 ring-white/10">
