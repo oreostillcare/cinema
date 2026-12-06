@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCrossSeasonEpisodeSearch } from "../../hooks/useCrossSeasonEpisodeSearch";
 import { useSeasonEpisodes } from "../../hooks/useSeasonEpisodes";
 import type { TmdbTvSeasonSummary } from "../../hooks/useTitleDetails";
@@ -13,9 +14,16 @@ export function EpisodeList({ tmdbId, seasons, initialSeason, posterUrl }: {
   initialSeason: number;
   posterUrl: string | null;
 }) {
-  const [seasonNumber, setSeasonNumber] = useState(initialSeason);
+  const searchParams = useSearchParams();
+  const requestedSeason = Number(searchParams.get("season"));
+  const seasonNumber = seasons.some(season => season.season_number === requestedSeason) ? requestedSeason : initialSeason;
+  const requestedEpisode = Number(searchParams.get("episode"));
+  const episodeNumber = seasonNumber === requestedSeason && Number.isSafeInteger(requestedEpisode) && requestedEpisode > 0
+    ? requestedEpisode
+    : null;
   const [episodeFilter, setEpisodeFilter] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  const selectedEpisodeRef = useRef<HTMLAnchorElement>(null);
   const { seasonData, loadingSeason, setSeasonCache, retrySeason } = useSeasonEpisodes(tmdbId, seasonNumber);
   const { episodes, isCrossSeason, searchingAll, searchFailed, retrySearch } = useCrossSeasonEpisodeSearch({
     tmdbId, seasonNumber, seasonData, episodeFilter, setSeasonCache,
@@ -23,14 +31,26 @@ export function EpisodeList({ tmdbId, seasons, initialSeason, posterUrl }: {
   const loading = isCrossSeason ? searchingAll : loadingSeason;
   const failed = isCrossSeason ? searchFailed : !!(seasonData && "__error" in seasonData);
 
+  useLayoutEffect(() => {
+    selectedEpisodeRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [episodeNumber, seasonNumber, isCrossSeason, loading, failed]);
+
   const resetScroll = () => {
     if (listRef.current) listRef.current.scrollTop = 0;
   };
 
+  function updateSelection(season: number, episode?: number) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("season", String(season));
+    if (episode === undefined) url.searchParams.delete("episode");
+    else url.searchParams.set("episode", String(episode));
+    window.history.replaceState(null, "", url);
+  }
+
   return (
     <div className="rounded-2xl border border-white/10 bg-[#121214]">
       <div className="flex flex-wrap items-center gap-3 border-b border-white/10 px-3 py-3 sm:px-5">
-        <SeasonDropdown seasons={seasons} value={seasonNumber} onChange={season => { setSeasonNumber(season); resetScroll(); }} />
+        <SeasonDropdown seasons={seasons} value={seasonNumber} onChange={season => { updateSelection(season); resetScroll(); }} />
         <div className="relative min-w-40 flex-1 sm:max-w-xs">
           <SearchIcon size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-zinc-400" />
           <input
@@ -65,13 +85,17 @@ export function EpisodeList({ tmdbId, seasons, initialSeason, posterUrl }: {
           <ul className="divide-y divide-white/[0.07]">
             {episodes.map(episode => {
               const still = episode.still ?? posterUrl;
+              const isSelected = !isCrossSeason && episode.episode === episodeNumber;
               return (
                 <li key={`${episode.season}:${episode.id}`}>
                   <Link
                     scroll={false}
                     prefetch={false}
                     href={playerHref("tv", tmdbId, episode.season, episode.episode)}
-                    className="group flex items-center gap-3 px-3 py-3 transition-colors hover:bg-white/[0.045] focus-visible:bg-white/[0.045] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:gap-5 sm:px-5"
+                    onNavigate={() => { updateSelection(episode.season, episode.episode); setEpisodeFilter(""); }}
+                    ref={isSelected ? selectedEpisodeRef : undefined}
+                    aria-current={isSelected ? "true" : undefined}
+                    className={`group flex items-center gap-3 px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:gap-5 sm:px-5 ${isSelected ? "bg-white/10" : "hover:bg-white/[0.045] focus-visible:bg-white/[0.045]"}`}
                   >
                     <span className="relative aspect-video w-[28%] max-w-44 shrink-0 overflow-hidden rounded-lg bg-zinc-800 ring-1 ring-white/10">
                       {still && <img src={still} alt="" className={`h-full w-full object-cover ${episode.still ? "" : "object-top"}`} loading="lazy" decoding="async" />}

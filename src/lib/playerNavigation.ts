@@ -19,13 +19,15 @@ export function rememberPlayerOrigin(pathname: string) {
   window.history.replaceState({ ...window.history.state, [PLAYER_ORIGIN]: pathname }, "");
 }
 
-export function leavePlayer(type: MediaType, tmdbId: number, router: {
+export function leavePlayer(type: MediaType, tmdbId: number, season: number, episode: number, router: {
   back: () => void;
   replace: (path: string, options: { scroll: boolean }) => void;
 }) {
   const detailsPath = Number.isSafeInteger(tmdbId) && tmdbId > 0 ? `/title/${type}/${tmdbId}` : "/";
+  const hasEpisode = type === "tv" && Number.isSafeInteger(season) && season > 0 && Number.isSafeInteger(episode) && episode > 0;
+  const detailsHref = detailsPath !== "/" && hasEpisode ? `${detailsPath}?season=${season}&episode=${episode}` : detailsPath;
   const navigation = (window as Window & { navigation?: BrowserNavigation }).navigation;
-  const replace = () => router.replace(detailsPath, { scroll: false });
+  const replace = () => router.replace(detailsHref, { scroll: false });
 
   if (navigation?.currentEntry) {
     const previous = navigation.entries()[navigation.currentEntry.index - 1];

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCollection } from "../../hooks/useCollection";
@@ -164,7 +164,9 @@ function TitleDetails({ type, tmdbId }: { type: string; tmdbId: number }) {
         {isTv && (
           <section id="episodes" aria-labelledby="episodes-heading" tabIndex={-1} className="scroll-mt-6 focus:outline-none">
             <SectionHeading id="episodes-heading">Episodes</SectionHeading>
-            <EpisodeList tmdbId={tmdbId} seasons={seasonOptions} initialSeason={initialSeasonNumber ?? 1} posterUrl={posterUrl} />
+            <Suspense>
+              <EpisodeList tmdbId={tmdbId} seasons={seasonOptions} initialSeason={initialSeasonNumber ?? 1} posterUrl={posterUrl} />
+            </Suspense>
           </section>
         )}
         {visibleCollection && (
