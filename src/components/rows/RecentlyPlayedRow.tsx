@@ -9,7 +9,7 @@ export function RecentlyPlayedRow({ onOpen }: { onOpen: (item: SearchResult) => 
   if (!items.length) return feedback ? <div className="px-4 sm:px-6 py-6">{feedback}</div> : null;
 
   return (
-    <PosterCarousel title="Recently played" items={items} onOpen={onOpen} positionKey="home:recently-played" cardVariant="backdrop" scrollItems={4}>
+    <PosterCarousel title="Watch History" items={items} onOpen={onOpen} positionKey="home:recently-played" scrollItems={4}>
       {feedback}
     </PosterCarousel>
   );

@@ -22,13 +22,14 @@ export function useTmdbSearch(params: {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
 
     async function run() {
       setLoading(true);
       setError(null);
 
       try {
-        const data = await searchTmdb(query, type);
+        const data = await searchTmdb(query, type, controller.signal);
         if (!cancelled) setResults(data.results ?? []);
       } catch {
         if (!cancelled) {
@@ -43,6 +44,7 @@ export function useTmdbSearch(params: {
     run();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [query, type, enabled]);
 

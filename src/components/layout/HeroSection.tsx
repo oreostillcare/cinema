@@ -18,13 +18,14 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
   onDetails: (item: SearchResult) => void;
   rotationSuspended?: boolean;
 }) {
-  const top10 = items.slice(0, 10);
+  const top10 = items.slice(0, 6);
   const [logos, setLogos] = useState<Record<string, string | null>>({});
   const [seasonCounts, setSeasonCounts] = useState<Record<string, number | null>>({});
   const [detailsFocused, setDetailsFocused] = useState(false);
+  const [paused, setPaused] = useState(false);
   const requestedTitles = useRef(new Set<string>());
   const railRef = useRef<HTMLDivElement>(null);
-  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length, detailsFocused || rotationSuspended);
+  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length, paused || detailsFocused || rotationSuspended);
   const active = top10[activeIdx];
   const next = top10[(activeIdx + 1) % top10.length];
   const previous = prevIdx === null ? null : top10[prevIdx];
@@ -73,12 +74,14 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
   return (
     <section className={styles.hero} aria-labelledby="home-top-ten">
       <div className={styles.artwork} aria-hidden="true">
-        {previousArt && <img src={previousArt} alt="" className={previous?.backdrop ? undefined : styles.portraitBackdrop} />}
+        {previousArt && <img src={previousArt} alt="" width={1280} height={720} className={previous?.backdrop ? undefined : styles.portraitBackdrop} />}
         {artwork && (
           <img
             key={key}
             src={artwork}
             alt=""
+            width={1280}
+            height={720}
             className={`${previousArt ? styles.incoming : ""} ${active.backdrop ? "" : styles.portraitBackdrop}`}
             fetchPriority={activeIdx === 0 ? "high" : "auto"}
           />
@@ -105,7 +108,7 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
             rating={rating.value !== null && rating.value >= 1 ? { value: rating.value.toFixed(1), source: rating.source } : null}
           >
             <div className={heroDetails.actions}>
-              <button type="button" onClick={() => onPlay(active)} className={`${heroDetails.action} bg-white text-black hover:bg-zinc-200`}>
+              <button type="button" onClick={() => onPlay(active)} className={`${heroDetails.action} bg-[#a5a0ff] text-[#101020] hover:bg-[#c1bdff]`}>
                 <PlayIcon size={19} /> Play
               </button>
               <button type="button" onClick={() => onDetails(active)} className={`${heroDetails.action} border border-white/25 bg-white/10 text-white hover:bg-white/20`}>
@@ -116,7 +119,7 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
         </div>
 
         <div className={styles.picker}>
-          <h2 id="home-top-ten" className="border-l-2 border-[#e50914] pl-2.5 text-sm font-bold sm:text-base">Top 10 Today</h2>
+          <div className="flex items-center justify-between gap-3"><h2 id="home-top-ten" className="text-sm font-semibold sm:text-base">Featured Today</h2><button type="button" className="text-xs text-zinc-300 hover:text-white" onClick={() => setPaused(value => !value)}>{paused ? "Resume" : "Pause"} slideshow</button></div>
           <div className={styles.rail} ref={railRef} role="group" aria-label="Featured titles">
             {top10.map((item, index) => (
               <button
@@ -129,28 +132,13 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
                 onClick={() => goTo(index)}
               >
                 <span className={styles.poster}>
-                  {(item.poster ?? item.backdrop) && <img src={item.poster ?? item.backdrop ?? undefined} alt="" decoding="async" />}
-                  <span className={styles.rank} aria-hidden="true">{index + 1}</span>
+                  {(item.poster ?? item.backdrop) && <img src={item.poster ?? item.backdrop ?? undefined} alt="" width={120} height={180} decoding="async" />}
                 </span>
                 <span className={styles.caption}>{item.title}</span>
               </button>
             ))}
           </div>
         </div>
-        {top10.length > 1 && (
-          <div className={styles.pagination} role="group" aria-label="Slideshow navigation">
-            {top10.map((item, index) => (
-              <button
-                key={titleKey(item)}
-                type="button"
-                className={styles.dot}
-                aria-current={activeIdx === index ? "true" : undefined}
-                aria-label={`Show ${index + 1}. ${item.title}`}
-                onClick={() => goTo(index)}
-              />
-            ))}
-          </div>
-        )}
       </div>
     </section>
   );

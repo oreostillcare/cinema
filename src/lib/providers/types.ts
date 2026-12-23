@@ -6,6 +6,9 @@ export interface ProviderInput {
   tvTemplate: string | null;
   enabled: boolean;
   isDefault: boolean;
+  playbackMode: "embed" | "video" | "hls";
+  animeEnabled: boolean;
+  subtitleTemplate: string | null;
 }
 export interface Provider extends ProviderInput {
   id: string;

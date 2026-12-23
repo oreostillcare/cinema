@@ -5,12 +5,14 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Provider } from "../../providers/types";
 import ServiceError from "../ServiceError";
 import { validateProvider } from "./validation";
+import { isApprovedProvider } from "./allowlist";
 
 const columns = `id,name,base_url AS baseUrl,movie_template AS movieTemplate,tv_template AS tvTemplate,
- enabled,is_default AS isDefault,priority,created_at AS createdAt,updated_at AS updatedAt`;
+ enabled,is_default AS isDefault,priority,created_at AS createdAt,updated_at AS updatedAt,
+ playback_mode AS playbackMode,anime_enabled AS animeEnabled,subtitle_template AS subtitleTemplate`;
 function fromRow(row: unknown): Provider {
   const p = row as Provider;
-  return { ...p, enabled: !!p.enabled, isDefault: !!p.isDefault };
+  return { ...p, enabled: !!p.enabled, isDefault: !!p.isDefault, animeEnabled: !!p.animeEnabled };
 }
 export class ProviderRepository {
   constructor(readonly db: DatabaseSync) {}
@@ -22,6 +24,7 @@ export class ProviderRepository {
   }
   save(raw: unknown, id?: string) {
     const p = validateProvider(raw);
+    if (p.enabled && !isApprovedProvider(p.baseUrl)) throw ServiceError.forbidden("Add the authorized origin to CINEMA_PROVIDER_DOMAINS on the server before enabling this source.");
     return transaction(this.db, () => {
       const previous = id ? this.get(id) : null;
       if (this.list().some(row => row.baseUrl === p.baseUrl && row.id !== id)) throw ServiceError.conflict("A provider with this base URL already exists");
@@ -31,12 +34,13 @@ export class ProviderRepository {
       const providerId = id ?? randomUUID();
       const priority = previous?.priority ?? Math.max(-1, ...this.list().map(row => row.priority)) + 1;
       this.db.prepare(`INSERT INTO stream_providers
-        (id,name,base_url,movie_template,tv_template,enabled,is_default,priority,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+        (id,name,base_url,movie_template,tv_template,enabled,is_default,priority,created_at,updated_at,playback_mode,anime_enabled,subtitle_template)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
         name=excluded.name,base_url=excluded.base_url,movie_template=excluded.movie_template,tv_template=excluded.tv_template,
-        enabled=excluded.enabled,is_default=excluded.is_default,updated_at=excluded.updated_at`).run(
+        enabled=excluded.enabled,is_default=excluded.is_default,updated_at=excluded.updated_at,
+        playback_mode=excluded.playback_mode,anime_enabled=excluded.anime_enabled,subtitle_template=excluded.subtitle_template`).run(
         providerId, p.name, p.baseUrl, p.movieTemplate, p.tvTemplate, +p.enabled, +p.isDefault, priority,
-        previous?.createdAt ?? now, now);
+        previous?.createdAt ?? now, now, p.playbackMode, Number(p.animeEnabled), p.subtitleTemplate);
       this.ensureDefault();
       return this.get(providerId);
     }, "IMMEDIATE");

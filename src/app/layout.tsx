@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-500.css";
+import "@fontsource/poppins/latin-600.css";
+import "@fontsource/poppins/latin-700.css";
 import { BrowseNavigation } from "@/components/layout/BrowseNavigation";
 
 export const metadata: Metadata = {
-  title: "Streaming",
+  title: "Cinema",
+  description: "Your private movie, series and anime library.",
   icons: { icon: { url: "/favicon.png", type: "image/png" } },
 };
+export const viewport = { themeColor: "#090b12" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body><BrowseNavigation /><div id="root">{children}</div></body></html>;
+  return <html lang="en"><head><link rel="preconnect" href="https://image.tmdb.org" /></head><body><a className="skip-link" href="#root">Skip to content</a><BrowseNavigation /><div id="root" tabIndex={-1}>{children}</div></body></html>;
 }

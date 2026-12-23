@@ -1,6 +1,7 @@
 import "server-only";
 import ServiceError from "../ServiceError";
 import { requireManagementAccess } from "./access";
+import { requireUser } from "../auth";
 
 export async function readBody(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json")) throw ServiceError.validationFailed("Use an application/json body");
@@ -28,6 +29,7 @@ export function providerHandler(run: (request: Request) => unknown | Promise<unk
   return async (request: Request) => {
     try {
       if (management) requireManagementAccess(request);
+      else requireUser(request);
       return Response.json(await run(request), { status, headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       const codes: Record<string, number> = { VALIDATION_FAILED: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, RATE_LIMITED: 429 };

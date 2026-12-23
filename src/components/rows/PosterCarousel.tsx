@@ -49,14 +49,13 @@ export function PosterCarousel({
     <section className={sectionClassName} aria-busy={loading}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="h-5 w-1 rounded-full bg-[#e50914]" />
-          <h2 className={`font-bold text-white ${cinematic ? "text-lg tracking-tight sm:text-2xl" : "text-base sm:text-lg"}`}>{title}</h2>
+          <h2 className="font-semibold text-white text-lg tracking-tight sm:text-xl">{title}</h2>
         </div>
         {rightContent}
       </div>
       {children}
       {loading && !items.length ? (
-        <div role="status" aria-label="Loading titles" className="flex gap-4 overflow-hidden animate-pulse">
+        <div role="status" aria-label="Loading titles" className="flex gap-4 overflow-hidden motion-safe:animate-pulse">
           {Array.from({ length: scrollItems ?? 4 }, (_, index) => (
             <div key={index} aria-hidden="true" className={`shrink-0 ${width}`}>
               <div className={`rounded-xl bg-white/5 ${aspect}`} />

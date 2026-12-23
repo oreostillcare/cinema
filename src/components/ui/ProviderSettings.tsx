@@ -7,8 +7,8 @@ import { normalizeBaseUrl, resolveTemplate, validateTemplate } from "../../lib/p
 import { CloseIcon } from "./Icons";
 
 const button = "rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-zinc-300 hover:bg-white/10 hover:text-white transition disabled:opacity-40 disabled:cursor-not-allowed";
-const input = "mt-1 w-full rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-red-500";
-const empty: ProviderInput = { name: "", baseUrl: "", movieTemplate: null, tvTemplate: null, enabled: true, isDefault: false };
+const input = "cinema-input mt-1";
+const empty: ProviderInput = { name: "", baseUrl: "", movieTemplate: null, tvTemplate: null, enabled: false, isDefault: false, playbackMode: "embed", animeEnabled: false, subtitleTemplate: null };
 const previewMedia = {
   movie: { label: "The Dark Knight (2008)", tmdbId: 155 },
   tv: { label: "Game of Thrones · S1 E1", tmdbId: 1399 },
@@ -47,7 +47,7 @@ export function ProviderSettings({ onClose }: { onClose: () => void }) {
   function start(provider?: Provider) {
     setEditing(provider?.id ?? null);
     setForm(provider ? { name: provider.name, baseUrl: provider.baseUrl, movieTemplate: provider.movieTemplate, tvTemplate: provider.tvTemplate,
-      enabled: provider.enabled, isDefault: provider.isDefault } : { ...empty });
+      enabled: provider.enabled, isDefault: provider.isDefault, playbackMode: provider.playbackMode, animeEnabled: provider.animeEnabled, subtitleTemplate: provider.subtitleTemplate } : { ...empty });
     setPreview(null); setError(""); setSuccess("");
   }
   function change(field: keyof ProviderInput, value: string | boolean) {
@@ -116,13 +116,16 @@ export function ProviderSettings({ onClose }: { onClose: () => void }) {
             {(["movie", "tv"] as const).map(type => <div key={type} className="space-y-2">
               <label className="block text-sm text-zinc-400">{type === "movie" ? "Movie" : "TV episode"} URL template<input className={`${input} font-mono text-xs`} value={form[`${type}Template`] ?? ""} onChange={e => change(`${type}Template`, e.target.value)} placeholder={type === "movie" ? "https://provider.example/movie/{tmdbId}" : "https://provider.example/tv/{tmdbId}/{season}/{episode}"} /></label>
               {examples[type].error && <p className="text-xs text-red-300">{examples[type].error}</p>}
-              {examples[type].url && <><p className="break-all font-mono text-xs text-zinc-500">Example: {examples[type].url}</p><button type="button" className={button} onClick={() => { setPreview({ type, url: examples[type].url }); }}>Preview {previewMedia[type].label}</button>
+              {examples[type].url && <><p className="break-all font-mono text-xs text-zinc-500">Example: {examples[type].url}</p>{form.playbackMode === "embed" && <button type="button" className={button} onClick={() => { setPreview({ type, url: examples[type].url }); }}>Preview {previewMedia[type].label}</button>}
               </>}
             </div>)}
-            {preview && <div className="space-y-2"><div className="flex items-center justify-between"><span className="text-xs text-zinc-400">{previewMedia[preview.type].label}</span><button type="button" className={button} onClick={() => setPreview(null)}>Close preview</button></div><p className="break-all font-mono text-xs text-zinc-500">{preview.url}</p><div className="aspect-video overflow-hidden rounded-xl border border-white/10 bg-black"><iframe title={`${previewMedia[preview.type].label} provider preview`} src={preview.url} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="h-full w-full" /></div></div>}
+            {preview && <div className="space-y-2"><div className="flex items-center justify-between"><span className="text-xs text-zinc-400">{previewMedia[preview.type].label}</span><button type="button" className={button} onClick={() => setPreview(null)}>Close preview</button></div><p className="break-all font-mono text-xs text-zinc-500">{preview.url}</p><div className="aspect-video overflow-hidden rounded-xl border border-white/10 bg-black"><iframe title={`${previewMedia[preview.type].label} provider preview`} src={preview.url} sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen className="h-full w-full" /></div></div>}
+            <label className="block text-sm text-zinc-400">Playback format<select className={input} value={form.playbackMode} onChange={e => { setPreview(null); change("playbackMode", e.target.value); }}><option value="embed">HTTPS embed</option><option value="video">Direct HTML5 video</option><option value="hls">HLS stream</option></select></label>
+            {form.playbackMode !== "embed" && <label className="block text-sm text-zinc-400">Authorized WebVTT subtitle template<input className={input} value={form.subtitleTemplate ?? ""} onChange={e => change("subtitleTemplate", e.target.value)} placeholder="https://provider.example/{tmdbId}/{language}.vtt" /><span className="mt-1 block text-xs">Optional. Use movie or episode identifiers and {"{language}"} (en or fil).</span></label>}
+            <label className="flex gap-2 text-sm text-zinc-300"><input type="checkbox" checked={form.animeEnabled} onChange={e => change("animeEnabled", e.target.checked)} /> Supports anime titles using TMDB IDs</label>
             <div className="flex flex-wrap gap-4 text-sm text-zinc-400"><label className="flex items-center gap-2"><input type="checkbox" className="accent-red-600" checked={form.enabled} onChange={e => change("enabled", e.target.checked)} />Enabled</label><label className="flex items-center gap-2"><input type="checkbox" className="accent-red-600" checked={form.isDefault} disabled={!form.enabled} onChange={e => change("isDefault", e.target.checked)} />Default source</label></div>
             <p className="text-xs leading-relaxed text-zinc-500">Only use sources you are authorized to access that permit embedding. A valid template or loaded preview does not prove a title is available.</p>
-            <div className="flex gap-2"><button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-500" type="submit">Save provider</button><button type="button" className={button} onClick={() => { setEditing(undefined); setPreview(null); }}>Cancel</button></div>
+            <div className="flex gap-2"><button className="cinema-primary text-sm" type="submit">Save Provider</button><button type="button" className={button} onClick={() => { setEditing(undefined); setPreview(null); }}>Cancel</button></div>
           </form>}
         </fieldset>
         {busy && <p role="status" className="text-sm text-zinc-400">Working…</p>}

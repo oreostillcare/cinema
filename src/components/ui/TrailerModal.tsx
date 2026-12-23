@@ -14,6 +14,7 @@ export function TrailerModal({ url, name, onClose }: Props) {
           <span className="text-sm text-zinc-300 truncate">{name ?? "Trailer"}</span>
           <button
             onClick={onClose}
+            aria-label="Close trailer"
             className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-full border border-white/15 text-zinc-400 hover:text-white transition ml-3"
           >
             <CloseIcon size={14} />

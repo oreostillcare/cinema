@@ -1,6 +1,6 @@
 import { routeHandler } from "@/lib/server/routeHandler";
-import { listRecentlyPlayed } from "@/lib/server/recently-played/service";
+import { listLibrary } from "@/lib/server/library";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const GET = routeHandler({}, listRecentlyPlayed);
+export const GET = routeHandler({}, (_, __, user) => listLibrary(user.id, "history"));

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCrossSeasonEpisodeSearch } from "../../hooks/useCrossSeasonEpisodeSearch";
@@ -22,6 +22,12 @@ export function EpisodeList({ tmdbId, seasons, initialSeason, posterUrl }: {
     ? requestedEpisode
     : null;
   const [episodeFilter, setEpisodeFilter] = useState("");
+  const [watched, setWatched] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/progress", { signal: controller.signal }).then(r => r.json()).then(data => setWatched(new Set((data.results ?? []).filter((p: {type: string; id: number; watched: number}) => p.type === "tv" && p.id === tmdbId && p.watched).map((p: {season: number; episode: number}) => `${p.season}:${p.episode}`)))).catch(() => {});
+    return () => controller.abort();
+  }, [tmdbId]);
   const listRef = useRef<HTMLDivElement>(null);
   const selectedEpisodeRef = useRef<HTMLAnchorElement>(null);
   const { seasonData, loadingSeason, setSeasonCache, retrySeason } = useSeasonEpisodes(tmdbId, seasonNumber);
@@ -98,12 +104,13 @@ export function EpisodeList({ tmdbId, seasons, initialSeason, posterUrl }: {
                     className={`group flex items-center gap-3 px-3 py-3 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:gap-5 sm:px-5 ${isSelected ? "bg-white/10" : "hover:bg-white/[0.045] focus-visible:bg-white/[0.045]"}`}
                   >
                     <span className="relative aspect-video w-[28%] max-w-44 shrink-0 overflow-hidden rounded-lg bg-zinc-800 ring-1 ring-white/10">
-                      {still && <img src={still} alt="" className={`h-full w-full object-cover ${episode.still ? "" : "object-top"}`} loading="lazy" decoding="async" />}
+                      {still && <img src={still} alt="" width={320} height={180} className={`h-full w-full object-cover ${episode.still ? "" : "object-top"}`} loading="lazy" decoding="async" />}
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.6875rem] font-medium text-zinc-400 sm:text-xs">
                         <span>{isCrossSeason ? `S${episode.season} · ` : ""}Episode {episode.episode}</span>
                         {!!episode.runtime && <span>{episode.runtime} min</span>}
+                        {watched.has(`${episode.season}:${episode.episode}`) && <span className="text-violet-300">Watched</span>}
                       </div>
                       <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-white sm:text-base">
                         {episode.name || `Episode ${episode.episode}`}

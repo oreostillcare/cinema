@@ -15,6 +15,8 @@ export interface SearchResult {
   vote_count?: number | null;
   rating?: MediaRating;
   genres: string [];
+  originalLanguage?: string | null;
+  countries?: string[];
 }
 
 export interface SearchResponse {
@@ -23,10 +25,12 @@ export interface SearchResponse {
 
 export const searchTmdb = async (
   q: string,
-  type: "multi" | "movie" | "tv" = "multi"
+  type: "multi" | "movie" | "tv" = "multi",
+  signal?: AbortSignal,
 ) => {
   const res = await apiClient.get<SearchResponse>("/tmdb/search", {
     params: { q, type },
+    signal,
   });
   return res.data;
 };

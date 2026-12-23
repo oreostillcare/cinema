@@ -1,0 +1,22 @@
+services:
+  cinema:
+    build: .
+    image: josh-cinema:local
+    container_name: josh_cinema
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "192.168.1.200:3010:3010"
+    env_file: .env
+    environment:
+      DATABASE_PATH: /app/data/streaming.db
+      TZ: Asia/Manila
+    volumes:
+      - cinema-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  cinema-data:

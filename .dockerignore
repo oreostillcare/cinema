@@ -1,0 +1,15 @@
+.git
+.agents
+.codex
+node_modules
+.next
+runtime
+data
+preview
+.test-build
+.npm-cache
+.env*
+*.db*
+*.sqlite*
+*.log
+*.tsbuildinfo

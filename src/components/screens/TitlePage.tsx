@@ -21,13 +21,13 @@ import { TrailerModal } from "../ui/TrailerModal";
 import styles from "./TitlePage.module.css";
 
 const LEAD_CAST_COUNT = 6;
-const primaryAction = `${heroDetails.action} bg-white text-black hover:bg-zinc-200`;
+const primaryAction = `${heroDetails.action} bg-[#a5a0ff] text-[#101020] hover:bg-[#c1bdff]`;
 const secondaryAction = `${heroDetails.action} border border-white/25 bg-white/10 text-white hover:bg-white/20`;
 
 function SectionHeading({ id, children, action }: { id: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:mb-5">
-      <h2 id={id} className="border-l-2 border-[#e50914] pl-3 text-lg leading-tight font-bold tracking-tight sm:text-2xl">{children}</h2>
+      <h2 id={id} className="text-lg leading-tight font-semibold tracking-tight sm:text-2xl">{children}</h2>
       {action}
     </div>
   );
@@ -45,14 +45,33 @@ function TitleDetails({ type, tmdbId }: { type: string; tmdbId: number }) {
   const watchlistPending = watchlist.pending.includes(`${type}:${tmdbId}`);
   const [castExpanded, setCastExpanded] = useState(false);
   const [showTrailer, setShowTrailer] = useState(false);
+  const [favorite, setFavorite] = useState(false);
+  const [favoriteError, setFavoriteError] = useState("");
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
 
   const { data, loading, isError, isTv, isMovie, title, year, overview, genres, backdropUrl, posterUrl, seasonOptions, initialSeasonNumber } =
     useTitleDetails(tmdbId, type);
-  const { runtime, numberOfSeasons, rating, ratingSource, trailer, trailerModalUrl, fullCast, logoUrl } =
+  const { runtime, numberOfSeasons, rating, ratingSource, trailer, trailerModalUrl, fullCast, crew, logoUrl } =
     useTitleMeta(data, isMovie, isTv, tmdbId, type);
   const collectionSummary = isMovie && data && !isError ? (data as TmdbMovie).belongs_to_collection : null;
   const collection = useCollection(collectionSummary?.id);
   const recommendations = useRecommendations(tmdbId, type);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/library/favorite", { signal: controller.signal }).then(r => r.json()).then(data => setFavorite((data.results ?? []).some((item: { type: string; id: number }) => item.type === type && item.id === tmdbId))).catch(() => {});
+    if (data && !isError) void fetch(`/api/library/viewed?type=${type}&id=${tmdbId}`, { method: "PUT", signal: controller.signal }).catch(() => {});
+    return () => controller.abort();
+  }, [type, tmdbId, data, isError]);
+
+  async function toggleFavorite() {
+    setFavoriteBusy(true); setFavoriteError("");
+    try {
+      const response = await fetch(`/api/library/favorite?type=${type}&id=${tmdbId}`, { method: favorite ? "DELETE" : "PUT" });
+      if (!response.ok) throw new Error("Could not update favorites.");
+      setFavorite(!favorite);
+    } catch (error) { setFavoriteError((error as Error).message); } finally { setFavoriteBusy(false); }
+  }
 
   useEffect(() => {
     document.title = loading ? "Loading…" : title ? (year ? `${title} (${year})` : title) : "";
@@ -115,6 +134,8 @@ function TitleDetails({ type, tmdbId }: { type: string; tmdbId: number }) {
             <img
               src={artwork}
               alt=""
+              width={1280}
+              height={720}
               className={backdropUrl ? undefined : styles.posterBackdrop}
               fetchPriority="high"
             />
@@ -154,7 +175,9 @@ function TitleDetails({ type, tmdbId }: { type: string; tmdbId: number }) {
                 {watchlistPending ? <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" /> : isSaved ? <CheckIcon /> : <PlusIcon />}
                 {isSaved ? "Saved" : "Watchlist"}
               </button>
+              <button type="button" aria-pressed={favorite} disabled={favoriteBusy} onClick={() => void toggleFavorite()} className={secondaryAction}>{favorite ? "♥ Favorited" : "♡ Favorite"}</button>
             </div>
+            {favoriteError && <p role="alert" className="mt-2 text-xs text-red-300">{favoriteError}</p>}
             {watchlist.error && <p role="alert" className="mt-3 text-xs text-red-300">{watchlist.error} <button type="button" onClick={() => void refreshWatchlist()} className="underline hover:text-white">Retry</button></p>}
           </HeroDetails>
         </div>
@@ -197,6 +220,7 @@ function TitleDetails({ type, tmdbId }: { type: string; tmdbId: number }) {
             </ul>
           </section>
         )}
+        {crew.length > 0 && <section aria-labelledby="crew-heading"><SectionHeading id="crew-heading">Crew</SectionHeading><ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{crew.map(person => <li key={`${person.id}:${person.job}`}><Link className="block rounded-lg bg-white/5 px-4 py-3 hover:bg-white/10" href={`/actor/${person.id}`} prefetch={false}><span className="block text-sm font-medium">{person.name}</span><span className="text-xs text-zinc-400">{person.job}</span></Link></li>)}</ul></section>}
         {relatedTitles.length > 0 && (
           <section aria-labelledby="related-heading">
             <SectionHeading id="related-heading">More Like This</SectionHeading>

@@ -12,11 +12,9 @@ type CastPerson = {
 };
 
 function pickBestTrailer(videos: any[]) {
-  const yt = (videos ?? []).filter((v) => v?.site === "YouTube" && v?.key);
+  const yt = (videos ?? []).filter((v) => v?.site === "YouTube" && v?.official && /^[a-zA-Z0-9_-]{11}$/.test(v.key));
   return (
-    yt.find((v) => v.type === "Trailer" && v.official) ||
-    yt.find((v) => v.type === "Trailer") ||
-    yt[0] || null
+    yt.find((v) => v.type === "Trailer") || yt.find((v) => v.type === "Teaser") || null
   );
 }
 
@@ -37,6 +35,13 @@ export function useTitleMeta(data: any, isMovie: boolean, isTv: boolean, tmdbId:
     const raw = (data?.credits?.cast ?? []) as CastPerson[];
     return raw.slice().sort((a, b) => (a.order ?? 9999) - (b.order ?? 9999));
   }, [data]);
+  const crew = useMemo(() => {
+    const people = [
+      ...(data?.created_by ?? []).map((person: { id: number; name: string }) => ({ ...person, job: "Creator" })),
+      ...((data?.credits?.crew ?? []) as { id: number; name: string; job: string }[]).filter(person => ["Director", "Writer", "Screenplay", "Original Music Composer"].includes(person.job)),
+    ];
+    return Array.from(new Map(people.map(person => [`${person.id}:${person.job}`, person])).values()).slice(0, 12) as { id: number; name: string; job: string }[];
+  }, [data]);
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -46,5 +51,5 @@ export function useTitleMeta(data: any, isMovie: boolean, isTv: boolean, tmdbId:
       .catch(() => {});
   }, [tmdbId, type]);
 
-  return { runtime, numberOfSeasons, rating, ratingSource: preferred.source, trailer, trailerModalUrl, fullCast, logoUrl };
+  return { runtime, numberOfSeasons, rating, ratingSource: preferred.source, trailer, trailerModalUrl, fullCast, crew, logoUrl };
 }

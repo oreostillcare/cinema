@@ -24,3 +24,15 @@ data/
 *.import.tmp
 *.provider-owner-key
 .test-build/
+
+# Local credentials, private keys, and credential stores
+.git-credentials
+.npmrc
+.netrc
+.aws/
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx

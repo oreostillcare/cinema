@@ -1,4 +1,5 @@
 import type { SearchResult } from "../../api/tmdb";
+import Link from "next/link";
 import { useWatchlist } from "../../hooks/useWatchlist";
 import { refreshWatchlist } from "../../lib/watchlist";
 import { PosterCarousel } from "./PosterCarousel";
@@ -11,11 +12,11 @@ export function WatchlistRow({ onOpen }: { onOpen: (item: SearchResult) => void 
 
   return (
     <PosterCarousel
-      title="My watchlist"
+      title="My Watchlist"
       items={items}
       onOpen={onOpen}
       positionKey="home:watchlist"
-      cardVariant="backdrop"
+      rightContent={<Link href="/library" className="text-xs font-medium text-zinc-400 hover:text-violet-300">See all ›</Link>}
       scrollItems={4}
     >
       {feedback}

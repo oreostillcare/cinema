@@ -3,7 +3,7 @@
   isolation: isolate;
   display: flex;
   align-items: flex-end;
-  min-height: 100svh;
+  min-height: clamp(34rem, 70svh, 46rem);
   overflow: hidden;
   background: #0a0a0a;
 }
@@ -47,7 +47,7 @@
 .content {
   --hero-bottom: clamp(1.25rem, 4svh, 2.5rem);
   position: relative;
-  padding-block: 6rem var(--hero-bottom);
+  padding-block: 7rem var(--hero-bottom);
 }
 
 .details {
@@ -180,7 +180,7 @@
 }
 
 .thumbnail[aria-current="true"] .poster {
-  border-color: #ff4a53;
+  border-color: #a5a0ff;
 }
 
 .thumbnail[aria-current="true"] .rank {

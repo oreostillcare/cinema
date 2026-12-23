@@ -20,7 +20,7 @@ export function HeroDetails({ title, logoUrl, year, type, duration, genres, over
     <div className={styles.details}>
       <h1 className={styles.title}>
         {logoUrl && logoUrl !== brokenLogo
-          ? <img src={logoUrl} alt={title} onError={() => setBrokenLogo(logoUrl)} />
+          ? <img src={logoUrl} alt={title} width={500} height={180} onError={() => setBrokenLogo(logoUrl)} />
           : title}
       </h1>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-zinc-200 sm:gap-x-4 sm:text-sm">

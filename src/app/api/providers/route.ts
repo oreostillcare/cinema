@@ -1,9 +1,9 @@
-import { providers } from "@/lib/server/providers/service";
+import { enabledProviders, providers } from "@/lib/server/providers/service";
 import { providerHandler, readBody } from "@/lib/server/providers/http";
 import ServiceError from "@/lib/server/ServiceError";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const GET = providerHandler(() => ({ providers: providers().list().filter(p => p.enabled) }));
+export const GET = providerHandler(() => ({ providers: enabledProviders() }));
 export const POST = providerHandler(async request => providers().save(await readBody(request)), true, 201);
 export const PATCH = providerHandler(async request => {
   const body = await readBody(request);

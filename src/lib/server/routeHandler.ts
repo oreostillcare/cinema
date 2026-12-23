@@ -1,6 +1,7 @@
 import "server-only";
 import type { Schema, ValidationError } from "joi";
 import ServiceError from "./ServiceError";
+import { requireUser, type User } from "./auth";
 
 type Params = Record<string, string>;
 type Query = Record<string, string | string[]>;
@@ -15,7 +16,7 @@ function format(error: ValidationError) {
 }
 export function routeHandler(
   schemas: { params?: Schema; query?: Schema },
-  run: (params: Params, query: Query) => unknown | Promise<unknown>,
+  run: (params: Params, query: Query, user: User) => unknown | Promise<unknown>,
 ) {
   return async (request: Request, context: Context) => {
     const started = Date.now();
@@ -25,6 +26,7 @@ export function routeHandler(
       return Response.json(body, { status: code, headers: { "Cache-Control": "no-store" } });
     };
     try {
+      const user = requireUser(request);
       const params = await context.params;
       const query: Query = {};
       for (const [key, value] of new URL(request.url).searchParams) {
@@ -39,12 +41,12 @@ export function routeHandler(
       if (Object.keys(errors).length) {
         return respond({ code: "VALIDATION_FAILED", message: "Validation failed", details: errors }, 400);
       }
-      return respond(await run(params, query));
+      return respond(await run(params, query, user));
     } catch (error) {
       if (error instanceof ServiceError) {
         const code = statuses[error.code] ?? 500;
         if (code === 500) console.error(`${request.method} ${new URL(request.url).pathname}: ${error.message}`);
-        return respond({ error: error.message }, code);
+        return respond({ error: code === 500 ? "Metadata service unavailable. Check server configuration and try again." : error.message }, code);
       }
       console.error(`${request.method} ${new URL(request.url).pathname}: unexpected server error`);
       return respond({ error: "Unexpected error occurred" }, 500);

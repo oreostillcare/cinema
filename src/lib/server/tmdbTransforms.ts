@@ -1,7 +1,7 @@
 import "server-only";
 
 const IMG_BASE = "https://image.tmdb.org/t/p/w500";
-const IMG_BASE_ORIGINAL = "https://image.tmdb.org/t/p/original";
+const IMG_BASE_ORIGINAL = "https://image.tmdb.org/t/p/w1280";
 
 const MOVIE_GENRES: Record<number, string> = {
   28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy",
@@ -38,6 +38,8 @@ export function normalizeSearchResult(r: any) {
     vote_count: r.vote_count ?? null,
     rating: r.rating,
     genres,
+    originalLanguage: r.original_language ?? null,
+    countries: r.origin_country ?? [],
   };
 }
 

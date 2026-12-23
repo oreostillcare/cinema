@@ -1,210 +1,86 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { popularTmdb, trendingTmdb, topRatedTmdb, type MediaType, type SearchResult, type TopRatedResponse } from "../../api/tmdb";
+import type { SearchResult } from "../../api/tmdb";
 import { Navbar } from "../layout/Navbar";
-import { SearchOverlay } from "../ui/SearchOverlay";
 import { HeroSection } from "../layout/HeroSection";
 import { PosterCarousel } from "../rows/PosterCarousel";
-import { MediaTypeToggle } from "../ui/MediaTypeToggle";
-import { CatalogViewLink } from "../ui/CatalogViewLink";
-import { GenreRow } from "../rows/GenreRow";
 import { WatchlistRow } from "../rows/WatchlistRow";
 import { RecentlyPlayedRow } from "../rows/RecentlyPlayedRow";
-import { IntroLoader } from "../ui/IntroLoader";
-import { ProviderSettings } from "../ui/ProviderSettings";
+import { ContinueWatching } from "../rows/ContinueWatching";
+import { Attribution } from "../layout/Attribution";
 import { playerHref } from "../../lib/playerNavigation";
-import { useBrowseState } from "../../hooks/useBrowseState";
 import { useBrowseScroll } from "../../hooks/useBrowseScroll";
-import { rememberHomeBrowse, updateBrowseSelection } from "../../lib/browseState";
-import { movieAndSeries, type CatalogList } from "../../lib/catalogLists";
+import { rememberHomeBrowse } from "../../lib/browseState";
 
-const homeCache = {
-  main: null as SearchResult[] | null,
-  trending: new Map<MediaType, SearchResult[]>(),
-  popular: new Map<MediaType, SearchResult[]>(),
-  topRated: new Map<MediaType, TopRatedResponse>(),
-};
-
-function ListControls({ list, type, onChange }: { list: CatalogList; type: MediaType; onChange: (type: MediaType) => void }) {
-  return (
-    <div className="flex items-center gap-3 sm:gap-4">
-      <MediaTypeToggle value={type} options={movieAndSeries} onChange={onChange} />
-      <CatalogViewLink list={list} type={type} />
-    </div>
-  );
-}
+const SearchOverlay = dynamic(() => import("../ui/SearchOverlay").then(module => module.SearchOverlay), { ssr: false });
+const rows = [
+  { key: "trendingMovies", title: "Trending Movies", href: "/browse/trending/movie" },
+  { key: "popularMovies", title: "Popular Movies", href: "/discover/movies" },
+  { key: "trendingSeries", title: "Trending TV Series", href: "/browse/trending/tv" },
+  { key: "recent", title: "Recently Released", href: "/discover/recent" },
+  { key: "anime", title: "Popular Anime", href: "/discover/anime" },
+  { key: "airing", title: "Currently Airing Anime", href: "/discover/airing" },
+  { key: "korean", title: "Korean Dramas", href: "/discover/kdrama" },
+  { key: "asian", title: "Asian Dramas", href: "/discover/asian" },
+  { key: "topRated", title: "Top Rated", href: "/browse/top-rated/movie" },
+];
+type Feed = { collections: Record<string, SearchResult[]>; unavailable: boolean };
+let homeCache: Feed | null = null;
 
 export default function HomePage() {
   const router = useRouter();
-  const { trendingType, popularType, topRatedType } = useBrowseState();
   const pageRef = useBrowseScroll();
+  const [feed, setFeed] = useState<Feed | null>(homeCache);
+  const [failed, setFailed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-
-  const [mainItems, setMainItems] = useState<SearchResult[]>(() => homeCache.main ?? []);
-  const [mainLoading, setMainLoading] = useState(() => homeCache.main === null);
-
-  const [trending, setTrending] = useState(() => ({
-    type: trendingType, items: homeCache.trending.get(trendingType),
-  }));
-  const trendingItems = trending.type === trendingType ? trending.items : homeCache.trending.get(trendingType);
-  const [popular, setPopular] = useState(() => ({
-    type: popularType, items: homeCache.popular.get(popularType),
-  }));
-  const popularItems = popular.type === popularType ? popular.items : homeCache.popular.get(popularType);
-  const [rated, setRated] = useState(() => ({
-    type: topRatedType, data: homeCache.topRated.get(topRatedType),
-  }));
-  const topRated = rated.type === topRatedType ? rated.data : homeCache.topRated.get(topRatedType);
-
-  useEffect(() => { document.title = "Streaming"; }, []);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
+    let cancelled = false;
+    const controller = new AbortController();
+    fetch("/api/home", { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error("Unable to load catalog");
+      return response.json() as Promise<Feed>;
+    }).then(data => {
+      if (!cancelled) { homeCache = data; setFeed(data); setFailed(data.unavailable); }
+    }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; controller.abort(); };
+  }, [attempt]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearchOpen(true); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    trendingTmdb("all", "day")
-      .then((data) => {
-        const items = data.results ?? [];
-        homeCache.main = items;
-        if (!cancelled) setMainItems(items);
-      })
-      .catch(() => {
-        if (!cancelled && homeCache.main === null) setMainItems([]);
-      })
-      .finally(() => { if (!cancelled) setMainLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    topRatedTmdb(topRatedType)
-      .then(d => {
-        homeCache.topRated.set(topRatedType, d);
-        if (!cancelled) setRated({ type: topRatedType, data: d });
-      })
-      .catch(() => {
-        if (!cancelled) setRated({ type: topRatedType, data: homeCache.topRated.get(topRatedType) ?? { results: [], nextPage: null, rankingSource: "tmdb" } });
-      });
-    return () => { cancelled = true; };
-  }, [topRatedType]);
-
-  useEffect(() => {
-    let cancelled = false;
-    trendingTmdb(trendingType, "day")
-      .then((data) => {
-        const items = data.results ?? [];
-        homeCache.trending.set(trendingType, items);
-        if (!cancelled) setTrending({ type: trendingType, items });
-      })
-      .catch(() => {
-        if (!cancelled) setTrending({ type: trendingType, items: homeCache.trending.get(trendingType) ?? [] });
-      });
-    return () => { cancelled = true; };
-  }, [trendingType]);
-
-  useEffect(() => {
-    let cancelled = false;
-    popularTmdb(popularType)
-      .then(({ results }) => {
-        if (cancelled) return;
-        homeCache.popular.set(popularType, results);
-        setPopular({ type: popularType, items: results });
-      })
-      .catch(() => {
-        if (!cancelled) setPopular({ type: popularType, items: homeCache.popular.get(popularType) ?? [] });
-      });
-    return () => { cancelled = true; };
-  }, [popularType]);
-
-  const openTitle = (item: SearchResult) => {
+  function open(item: SearchResult) {
     rememberHomeBrowse();
+    setSearchOpen(false);
     router.push(`/title/${item.type}/${item.id}`, { scroll: false });
-  };
-
-  return (
-    <div ref={pageRef} className="home-page min-h-screen overflow-x-hidden bg-[#0a0a0a] text-white [--home-gutter:var(--browse-gutter)]">
-      <IntroLoader loading={mainLoading} />
-      <Navbar onSearchOpen={() => setSearchOpen(true)} onSettingsOpen={() => setSettingsOpen(true)} />
-      {settingsOpen && <ProviderSettings onClose={() => setSettingsOpen(false)} />}
-      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onOpenTitle={openTitle} />
-      {mainLoading ? (
-        <div className="min-h-svh w-full bg-[#0a0a0a]" />
-      ) : mainItems.length > 0 ? (
-        <HeroSection
-          items={mainItems}
-          onPlay={(item) => router.push(playerHref(item.type, item.id), { scroll: false })}
-          onDetails={openTitle}
-          rotationSuspended={searchOpen || settingsOpen}
-        />
-      ) : null}
-
-      <div className="mx-auto max-w-[1920px]">
-        <PosterCarousel
-          title={<>Trending <span className="text-zinc-400 font-normal">Today</span></>}
-          items={trendingItems ?? []}
-          loading={!trendingItems}
-          onOpen={openTitle}
-          positionKey={`home:trending:${trendingType}`}
-          cardVariant="cinematic"
-          rightContent={
-            <ListControls
-              list="trending"
-              type={trendingType}
-              onChange={(trendingType) => updateBrowseSelection({ trendingType })}
-            />
-          }
-        />
-
-        <PosterCarousel
-          title="Popular"
-          items={popularItems ?? []}
-          loading={!popularItems}
-          onOpen={openTitle}
-          positionKey={`home:popular:${popularType}`}
-          cardVariant="cinematic"
-          rightContent={
-            <ListControls
-              list="popular"
-              type={popularType}
-              onChange={(popularType) => updateBrowseSelection({ popularType })}
-            />
-          }
-        />
-
-        <PosterCarousel
-          title="Top Rated"
-          items={topRated?.results ?? []}
-          loading={!topRated}
-          onOpen={openTitle}
-          positionKey={`home:top-rated:${topRatedType}`}
-          cardVariant="cinematic"
-          rightContent={
-            <ListControls
-              list="top-rated"
-              type={topRatedType}
-              onChange={(topRatedType) => updateBrowseSelection({ topRatedType })}
-            />
-          }
-        />
-
-        <RecentlyPlayedRow onOpen={openTitle} />
-        <WatchlistRow onOpen={openTitle} />
-        <GenreRow onOpen={openTitle} />
-      </div>
-
-      <div className="h-16" />
+  }
+  const collections = feed?.collections ?? {};
+  const featured = collections.featured ?? [];
+  return <main ref={pageRef} className="home-page min-h-screen overflow-x-hidden bg-[#0a0a0a] text-white [--home-gutter:var(--browse-gutter)]">
+    <Navbar onSearchOpen={() => setSearchOpen(true)} />
+    {searchOpen && <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onOpenTitle={open} />}
+    {featured.length ? <HeroSection items={featured} onPlay={item => router.push(playerHref(item.type, item.id), { scroll: false })} onDetails={open} rotationSuspended={searchOpen} /> :
+      <section className="relative flex min-h-[50svh] flex-col justify-end bg-[radial-gradient(ellipse_at_75%_25%,#292842,#0a0a0a_70%)] px-[var(--browse-gutter)] pb-10 pt-28">
+        <h1 className="max-w-xl text-3xl font-semibold tracking-tight sm:text-5xl">Your next great watch.</h1>
+        {failed || feed ? <div className="mt-5 max-w-lg rounded-xl border border-white/15 bg-black/30 p-4 text-sm text-zinc-300" role="status"><p>{failed ? "Metadata is unavailable. Check the TMDB API key and server connection." : "Featured titles are unavailable. Browse other collections below."}</p><button className="cinema-secondary mt-3" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Retry Catalog</button></div> :
+        <div className="mt-6 h-12 max-w-sm rounded-lg bg-white/10 motion-safe:animate-pulse" role="status" aria-label="Loading featured content" />}
+      </section>}
+    <div className="mx-auto max-w-[1920px]">
+      <ContinueWatching />
+      <WatchlistRow onOpen={open} />
+      <PosterCarousel title="Recommended for You" items={collections.recommended ?? []} onOpen={open} positionKey="home:recommended" />
+      {rows.map(row => <PosterCarousel key={row.key} title={row.title} items={(collections[row.key] ?? []).slice(0, 16)} loading={!feed && !failed} onOpen={open} positionKey={`home:${row.key}`} rightContent={<Link href={row.href} className="text-xs font-medium text-zinc-400 hover:text-violet-300">See all ›</Link>} />)}
+      <RecentlyPlayedRow onOpen={open} />
+      <div className="px-[var(--browse-gutter)] py-5"><Link href="/browse/genre/movie" className="cinema-secondary">Browse by Genre</Link></div>
+      <Attribution />
     </div>
-  );
+  </main>;
 }

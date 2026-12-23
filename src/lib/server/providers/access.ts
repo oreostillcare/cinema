@@ -1,10 +1,12 @@
 import "server-only";
 import ServiceError from "../ServiceError";
 import { WindowLimiter } from "./rateLimit";
+import { requireAdmin } from "../auth";
 
 const globals = globalThis as typeof globalThis & { providerManagementLimiter?: WindowLimiter };
 const attempts = globals.providerManagementLimiter ??= new WindowLimiter(60);
 export function requireManagementAccess(request: Request) {
+  requireAdmin(request);
   if (!attempts.take()) throw new ServiceError("RATE_LIMITED", "Too many management requests. Try again in a minute.");
   const origin = request.headers.get("origin");
   const requestUrl = new URL(request.url);

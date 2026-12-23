@@ -4,7 +4,7 @@ import { TMDB_PAGE_LIMIT } from "../../catalogLists";
 const page = Joi.number().integer().min(1).max(TMDB_PAGE_LIMIT).optional();
 
 export const tmdbSearchQuerySchema = Joi.object({
-  q: Joi.string().trim().min(1).required(),
+  q: Joi.string().trim().min(1).max(120).required(),
   type: Joi.string().valid("multi", "movie", "tv").optional(),
 }).unknown(false);
 
