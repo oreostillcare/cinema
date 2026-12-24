@@ -70,6 +70,7 @@ export async function PATCH(request: Request) {
       autoNext: value => typeof value === "boolean",
       providerMovie: value => typeof value === "string" && value.length <= 80,
       providerTv: value => typeof value === "string" && value.length <= 80,
+      providerAnime: value => typeof value === "string" && value.length <= 80,
     };
     if (Object.entries(body).some(([key, value]) => !validators[key]?.(value))) throw ServiceError.validationFailed("Invalid preference.");
     const preferences = { ...existing, ...body };

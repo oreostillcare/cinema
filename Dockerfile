@@ -12,7 +12,7 @@ RUN npm run build
 
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3010 HOSTNAME=0.0.0.0 TZ=Asia/Manila DATABASE_PATH=/app/data/streaming.db
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3010 HOSTNAME=0.0.0.0 TZ=Asia/Manila DATABASE_PATH=/app/data/streaming.db CINEMA_SECURE_COOKIES=true
 RUN mkdir -p /app/data && chown node:node /app/data
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static

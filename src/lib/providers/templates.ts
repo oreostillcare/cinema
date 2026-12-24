@@ -48,8 +48,14 @@ export function resolveTemplate(template: string, type: MediaType, values: { tmd
   return providerUrl(url).toString();
 }
 
-export function compatibleProviders(providers: Provider[], type: MediaType) {
-  return providers.filter(p => p.enabled && (type === "movie" ? p.movieTemplate : p.tvTemplate));
+export function hasDedicatedAnime(provider: Pick<Provider, "animeTemplate" | "animeDubTemplate">) {
+  return !!(provider.animeTemplate || provider.animeDubTemplate);
+}
+export function isAnimeProvider(provider: Provider, type: MediaType) {
+  return hasDedicatedAnime(provider) || (provider.animeEnabled && !!(type === "movie" ? provider.movieTemplate : provider.tvTemplate));
+}
+export function compatibleProviders(providers: Provider[], type: MediaType, anime = false) {
+  return providers.filter(p => p.enabled && (anime ? isAnimeProvider(p, type) : type === "movie" ? p.movieTemplate : p.tvTemplate));
 }
 export function selectProvider(providers: Provider[], type: MediaType, preferred?: string | null) {
   const compatible = compatibleProviders(providers, type);

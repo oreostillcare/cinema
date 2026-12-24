@@ -7,13 +7,13 @@ import { resolveTemplate } from "@/lib/providers/templates";
 import { recordRecentlyPlayed } from "@/lib/recentlyPlayed";
 import type { Progress } from "../rows/ContinueWatching";
 
-type Props = { url: string; provider: Provider; type: MediaType; id: number; season: number; episode: number; preferences: { subtitleLanguage?: string; subtitleSize?: string; subtitleStyle?: string; audioPreference?: string; autoNext?: boolean }; next: () => void; hasNext: boolean };
+type Props = { url: string; provider: Provider; type: MediaType; id: number; season: number; episode: number; preferences: { subtitleLanguage?: string; subtitleSize?: string; subtitleStyle?: string; audioPreference?: string; autoNext?: boolean }; subtitleUrls?: Partial<Record<"en" | "fil", string>>; next: () => void; hasNext: boolean };
 
 function srtToVtt(text: string) {
   return `WEBVTT\n\n${text.replace(/^\uFEFF/, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`;
 }
 
-export default function DirectPlayer({ url, provider, type, id, season, episode, preferences, next, hasNext }: Props) {
+export default function DirectPlayer({ url, provider, type, id, season, episode, preferences, subtitleUrls, next, hasNext }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
   const lastSave = useRef(0);
@@ -121,11 +121,13 @@ export default function DirectPlayer({ url, provider, type, id, season, episode,
   }
 
   function subtitle(language: string) {
+    if (subtitleUrls !== undefined) return subtitleUrls[language as "en" | "fil"];
     const template = provider.subtitleTemplate;
     if (!template || (template.includes("{episode}") !== (type === "tv"))) return undefined;
     try { return resolveTemplate(template.replaceAll("{language}", language), type, { tmdbId: id, season: safeSeason, episode: safeEpisode }); }
     catch { return undefined; }
   }
+  const hasExternalSubtitles = subtitleUrls !== undefined ? !!Object.keys(subtitleUrls).length : !!provider.subtitleTemplate;
 
   return <div className="flex h-full min-h-0 flex-col gap-3" onKeyDown={event => {
     if (event.target !== video.current || !video.current) return;
@@ -134,7 +136,7 @@ export default function DirectPlayer({ url, provider, type, id, season, episode,
     if (event.key.toLowerCase() === "m") { event.preventDefault(); element.muted = !element.muted; }
   }}>
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
-      <video ref={video} controls={started} playsInline preload="none" crossOrigin={provider.subtitleTemplate ? "anonymous" : undefined} className={`max-h-full w-full object-contain subtitle-${preferences.subtitleSize ?? "medium"} subtitle-${preferences.subtitleStyle ?? "standard"}`} onLoadedMetadata={() => { if (video.current && resume > 0 && resume < video.current.duration - 10) video.current.currentTime = resume; }} onPlaying={() => { if (!recorded.current) { recorded.current = true; void recordRecentlyPlayed(type, id); } }} onTimeUpdate={() => save()} onPause={() => save(false, true)} onEnded={() => { save(true, true); if (preferences.autoNext && hasNext) next(); }} onError={() => { if (started && !hls.current) setError("This source could not play. Check its availability or try another source."); }}>
+      <video ref={video} controls={started} playsInline preload="none" crossOrigin={hasExternalSubtitles ? "anonymous" : undefined} className={`max-h-full w-full object-contain subtitle-${preferences.subtitleSize ?? "medium"} subtitle-${preferences.subtitleStyle ?? "standard"}`} onLoadedMetadata={() => { if (video.current && resume > 0 && resume < video.current.duration - 10) video.current.currentTime = resume; }} onPlaying={() => { if (!recorded.current) { recorded.current = true; void recordRecentlyPlayed(type, id); } }} onTimeUpdate={() => save()} onPause={() => save(false, true)} onEnded={() => { save(true, true); if (preferences.autoNext && hasNext) next(); }} onError={() => { if (started && !hls.current) setError("This source could not play. Check its availability or try another source."); }}>
         {started && ["en", "fil"].map(language => { const src = subtitle(language); return src ? <track key={language} kind="subtitles" src={src} srcLang={language} label={language === "en" ? "English" : "Filipino"} default={preferences.subtitleLanguage === language && !file} onLoad={() => applyDelay(delay)} onError={() => setSubtitleError(`${language === "en" ? "English" : "Filipino"} subtitles are unavailable from this source.`)} /> : null; })}
         {file && <track key={file} kind="subtitles" src={file} srcLang="und" label="Uploaded subtitles" default onLoad={() => applyDelay(delay)} />}
       </video>
@@ -147,7 +149,7 @@ export default function DirectPlayer({ url, provider, type, id, season, episode,
       {audio.length > 1 && <label>Audio<select className="cinema-input mt-1" value={audioIndex} onChange={e => { if (hls.current) hls.current.audioTrack = Number(e.target.value); }}>{audio.map(track => <option key={track.index} value={track.index}>{track.label}</option>)}</select></label>}
       <label className="min-w-0">Subtitle File<input type="file" accept=".srt,.vtt" className="cinema-input mt-1 block max-w-56" onChange={async e => { const input = e.target.files?.[0]; if (!input) return; if (input.size > 2_000_000) { setSubtitleError("Choose a subtitle file smaller than 2 MB."); return; } try { const text = await input.text(); const content = input.name.toLowerCase().endsWith(".srt") ? srtToVtt(text) : text; if (!content.startsWith("WEBVTT")) throw new Error("Invalid subtitle file"); setFile(URL.createObjectURL(new Blob([content], { type: "text/vtt" }))); setSubtitleError(""); } catch { setSubtitleError("Could not read the subtitle file. Choose a valid SRT or WebVTT file."); } }} /></label>
       {subtitleError && <p role="alert" className="text-xs text-rose-300">{subtitleError}</p>}
-      {(file || provider.subtitleTemplate) && <label>Subtitle Delay (seconds)<input type="number" step="0.5" min="-30" max="30" value={delay} className="cinema-input mt-1 w-28" onChange={e => applyDelay(Math.max(-30, Math.min(30, Number(e.target.value))))} /></label>}
+      {(file || hasExternalSubtitles) && <label>Subtitle Delay (seconds)<input type="number" step="0.5" min="-30" max="30" value={delay} className="cinema-input mt-1 w-28" onChange={e => applyDelay(Math.max(-30, Math.min(30, Number(e.target.value))))} /></label>}
       {started && document.pictureInPictureEnabled && <button className="cinema-secondary" onClick={() => { if (video.current) void video.current.requestPictureInPicture().catch(() => {}); }}>Picture-in-Picture</button>}
     </div>
   </div>;

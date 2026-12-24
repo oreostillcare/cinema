@@ -1,0 +1,97 @@
+import type { AnimeEpisodeRange, AnimeIdentity, AnimeMatchCandidate } from "../../providers/anime";
+import { releaseDate, type AnimeMetadata } from "./animeMetadata";
+
+export type AniListMedia = {
+  id: number;
+  idMal: number | null;
+  format: string;
+  title: { english?: string; romaji?: string; native?: string };
+  synonyms: string[] | null;
+  startDate: { year?: number; month?: number; day?: number };
+  episodes: number | null;
+  status?: string;
+  nextAiringEpisode?: { episode?: number } | null;
+};
+
+type Ranked = AnimeMatchCandidate & { score: number; anchored: boolean; canAutoMap: boolean; cacheForDay: boolean };
+const day = 86_400_000;
+const positive = (value?: number | null): value is number => Number.isSafeInteger(value) && value! > 0;
+const titleKey = (title: string) => title.normalize("NFKD").replace(/([a-z])\p{M}+/giu, "$1").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
+
+function premiere(media: AniListMedia) {
+  const { year, month, day: date } = media.startDate ?? {};
+  if (!year || !month || !date) return null;
+  const value = `${year}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
+  return releaseDate(value) ? value : null;
+}
+
+function dateDistance(a?: string | null, b?: string | null) {
+  const first = releaseDate(a ?? undefined), second = releaseDate(b ?? undefined);
+  return first && second ? Math.abs(first.getTime() - second.getTime()) / day : Infinity;
+}
+
+function episodeAnchor(identity: AnimeIdentity, metadata: AnimeMetadata, start: string | null) {
+  if (dateDistance(start, metadata.date) <= 2) {
+    return { firstTmdbEpisode: identity.type === "movie" ? 0 : 1, firstProviderEpisode: 1, kind: "Season premiere" };
+  }
+  if (identity.type === "movie") return null;
+  const nearby = metadata.episodes.map(episode => ({ episode: episode.episode_number, distance: dateDistance(start, episode.air_date) }))
+    .filter(entry => entry.distance <= 2).sort((a, b) => a.distance - b.distance);
+  if (nearby.length && nearby[0].distance !== nearby[1]?.distance) {
+    return { firstTmdbEpisode: nearby[0].episode, firstProviderEpisode: 1, kind: "Split release premiere" };
+  }
+  if (identity.season > 1 && metadata.absoluteStart && dateDistance(start, metadata.seriesDate) <= 2) {
+    return { firstTmdbEpisode: 1, firstProviderEpisode: metadata.absoluteStart, kind: "Series premiere and continuous numbering" };
+  }
+  return null;
+}
+
+export function rankCandidates(media: AniListMedia[], identity: AnimeIdentity, metadata: AnimeMetadata): Ranked[] {
+  const keys = new Set(metadata.titles.map(titleKey));
+  const n = identity.season;
+  const seasonSuffix = new RegExp(`(?:\\s+(?:season\\s+${n}|${n}(?:st|nd|rd|th)\\s+season)|第${n}(?:期|シーズン))$`, "i");
+  const splitSuffix = /\s*(?:[:\-–]\s*)?(?:part|cour)\s*\d+$/i;
+  return media.flatMap((entry): Ranked[] => {
+    if (identity.type === "movie" ? entry.format !== "MOVIE" : !["TV", "TV_SHORT", "ONA", "OVA", "SPECIAL"].includes(entry.format)) return [];
+    const titles = [entry.title?.english, entry.title?.romaji, entry.title?.native, ...(entry.synonyms ?? [])]
+      .filter((value): value is string => typeof value === "string" && !!value.trim()).map(value => value.normalize("NFKC").trim());
+    const exact = titles.some(title => keys.has(titleKey(title)));
+    const normalized = !exact && identity.type === "tv" && titles.some(title => keys.has(titleKey(title.replace(splitSuffix, "").replace(seasonSuffix, ""))));
+    const related = !exact && !normalized && titles.some(title => [...keys].some(key => key.length >= 6 && titleKey(title).startsWith(key)));
+    if (!exact && !normalized && !related) return [];
+
+    const start = premiere(entry);
+    const anchor = episodeAnchor(identity, metadata, start);
+    const total = positive(entry.episodes) ? entry.episodes : null;
+    const next = entry.nextAiringEpisode?.episode;
+    const airing = entry.status === "RELEASING" || entry.status === "HIATUS" || positive(next);
+    const episodeLimit = positive(next) ? Math.min(total ?? Infinity, next - 1) : airing ? null : total;
+    let range: AnimeEpisodeRange | null = null;
+    if (anchor && identity.type === "movie") range = { firstTmdbEpisode: 0, lastTmdbEpisode: 0, firstProviderEpisode: 1 };
+    if (anchor && identity.type === "tv" && episodeLimit !== null && episodeLimit >= anchor.firstProviderEpisode) {
+      const last = Math.min(metadata.lastEpisode, anchor.firstTmdbEpisode + episodeLimit - anchor.firstProviderEpisode);
+      const available = new Set(metadata.episodes.map(episode => episode.episode_number));
+      let contiguous = anchor.firstTmdbEpisode - 1;
+      while (contiguous < last && available.has(contiguous + 1)) contiguous++;
+      if (contiguous >= anchor.firstTmdbEpisode) range = { firstTmdbEpisode: anchor.firstTmdbEpisode, lastTmdbEpisode: contiguous, firstProviderEpisode: anchor.firstProviderEpisode };
+    }
+
+    const evidence = [exact ? "Matching title or alias" : normalized ? "Matching title with season or part suffix" : "Related title"];
+    const closeDate = dateDistance(start, metadata.date);
+    let score = exact ? 50 : normalized ? 44 : 20;
+    if (anchor) { score += 34; evidence.push(anchor.kind); }
+    else if (closeDate <= 45) { score += 12; evidence.push("Nearby release date"); }
+    const expected = anchor?.firstTmdbEpisode && metadata.seasonCount ? metadata.seasonCount - anchor.firstTmdbEpisode + 1 : null;
+    if (expected && total === expected && anchor?.firstProviderEpisode === 1) { score += 12; evidence.push("Episode total agrees"); }
+    else if (range && identity.type === "tv") { score += 6; evidence.push(airing ? "Confirmed aired episode range" : "Known episode range"); }
+    else if (total && identity.type === "tv") evidence.push("Episode numbering needs review");
+    const standardFormat = entry.format !== "OVA" && entry.format !== "SPECIAL";
+    return [{ anilistId: entry.id, malId: positive(entry.idMal) ? entry.idMal : null, title: titles[0], alternateTitles: [...new Set(titles.slice(1))].filter(title => title !== titles[0]).slice(0, 3),
+      format: entry.format, premiere: start, episodeCount: total, evidence, range, score, anchored: !!anchor && (exact || normalized),
+      canAutoMap: standardFormat && entry.status !== "NOT_YET_RELEASED" && entry.status !== "CANCELLED", cacheForDay: airing }];
+  }).sort((a, b) => b.score - a.score || a.anilistId - b.anilistId);
+}
+
+export function coversEpisode(range: AnimeEpisodeRange | null, episode: number) {
+  return !!range && episode >= range.firstTmdbEpisode && episode <= range.lastTmdbEpisode;
+}

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { findSession, SESSION_COOKIE } from "@/lib/server/auth";
-import { approvedOrigins } from "@/lib/server/providers/allowlist";
+import { approvedFrameOrigins, approvedOrigins } from "@/lib/server/providers/allowlist";
 
 export function proxy(request: NextRequest) {
   const login = request.nextUrl.pathname === "/login";
@@ -9,12 +9,13 @@ export function proxy(request: NextRequest) {
   if (user && login) return NextResponse.redirect(new URL("/", request.url));
   const response = NextResponse.next();
   const origins = [...approvedOrigins()].join(" ");
+  const frameOrigins = approvedFrameOrigins(request).join(" ") || "'none'";
   const development = process.env.NODE_ENV === "development";
   response.headers.set("Content-Security-Policy", [
     "default-src 'self'", "base-uri 'self'", "object-src 'none'", "form-action 'self'", "frame-ancestors 'none'",
     `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'", "font-src 'self'", "img-src 'self' https: data: blob:",
-    `frame-src https://www.youtube.com https://www.youtube-nocookie.com ${origins}`,
+    `frame-src ${frameOrigins}`,
     `media-src 'self' blob: ${origins}`, `connect-src 'self' ${origins}${development ? " ws: wss:" : ""}`,
     "worker-src 'self' blob:",
   ].join("; "));

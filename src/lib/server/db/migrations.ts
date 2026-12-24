@@ -104,6 +104,77 @@ const migrations = [String.raw`
     position REAL NOT NULL, duration REAL NOT NULL, watched INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL, PRIMARY KEY(user_id,media_type,tmdb_id,season,episode)
   );
+`, String.raw`
+  ALTER TABLE stream_providers ADD COLUMN iframe_profile TEXT NOT NULL DEFAULT 'strict' CHECK(iframe_profile IN ('strict','compatibility'));
+  ALTER TABLE stream_providers ADD COLUMN iframe_permissions TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(iframe_permissions) AND json_type(iframe_permissions) = 'array');
+  ALTER TABLE stream_providers ADD COLUMN iframe_documentation TEXT CHECK(iframe_documentation IS NULL OR length(iframe_documentation) <= 1000);
+`, String.raw`
+  CREATE TABLE stream_providers_new (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 80),
+    base_url TEXT NOT NULL UNIQUE, movie_template TEXT, tv_template TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+    is_default INTEGER NOT NULL DEFAULT 0 CHECK(is_default IN (0,1) AND (is_default = 0 OR enabled = 1)),
+    priority INTEGER NOT NULL DEFAULT 0 CHECK(priority >= 0), created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    playback_mode TEXT NOT NULL DEFAULT 'embed' CHECK(playback_mode IN ('embed','video','hls')),
+    anime_enabled INTEGER NOT NULL DEFAULT 0 CHECK(anime_enabled IN (0,1)), subtitle_template TEXT,
+    iframe_profile TEXT NOT NULL DEFAULT 'strict' CHECK(iframe_profile IN ('strict','compatibility')),
+    iframe_permissions TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(iframe_permissions) AND json_type(iframe_permissions) = 'array'),
+    iframe_documentation TEXT CHECK(iframe_documentation IS NULL OR length(iframe_documentation) <= 1000),
+    anime_id_type TEXT NOT NULL DEFAULT 'tmdb' CHECK(anime_id_type IN ('tmdb','anilist','mal','provider')),
+    anime_numbering TEXT NOT NULL DEFAULT 'season' CHECK(anime_numbering IN ('season','absolute')),
+    anime_template TEXT, anime_dub_template TEXT, anime_subtitle_template TEXT,
+    CHECK(movie_template IS NOT NULL OR tv_template IS NOT NULL OR anime_template IS NOT NULL OR anime_dub_template IS NOT NULL)
+  );
+  INSERT INTO stream_providers_new (id,name,base_url,movie_template,tv_template,enabled,is_default,priority,created_at,updated_at,playback_mode,anime_enabled,subtitle_template,iframe_profile,iframe_permissions,iframe_documentation)
+    SELECT id,name,base_url,movie_template,tv_template,enabled,is_default,priority,created_at,updated_at,playback_mode,anime_enabled,subtitle_template,iframe_profile,iframe_permissions,iframe_documentation FROM stream_providers;
+  DROP TABLE stream_providers;
+  ALTER TABLE stream_providers_new RENAME TO stream_providers;
+  CREATE UNIQUE INDEX stream_providers_default ON stream_providers(is_default) WHERE is_default = 1;
+  CREATE INDEX stream_providers_order ON stream_providers(enabled, priority, created_at);
+  CREATE TABLE anime_title_mappings (
+    media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')), tmdb_id INTEGER NOT NULL CHECK(tmdb_id>0), season INTEGER NOT NULL,
+    anilist_id INTEGER CHECK(anilist_id>0), mal_id INTEGER CHECK(mal_id>0),
+    source_season INTEGER CHECK(source_season>0), first_episode INTEGER CHECK(first_episode>0), absolute_start INTEGER CHECK(absolute_start>0),
+    PRIMARY KEY(media_type,tmdb_id,season), CHECK((media_type='movie' AND season=0) OR (media_type='tv' AND season>0))
+  );
+  CREATE TABLE anime_episode_sources (
+    provider_id TEXT NOT NULL REFERENCES stream_providers(id) ON DELETE CASCADE,
+    media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')), tmdb_id INTEGER NOT NULL CHECK(tmdb_id>0), season INTEGER NOT NULL, episode INTEGER NOT NULL,
+    id_type TEXT NOT NULL CHECK(id_type IN ('tmdb','anilist','mal','provider')), numbering TEXT NOT NULL CHECK(numbering IN ('season','absolute')),
+    external_id TEXT, source_season INTEGER CHECK(source_season>0), source_episode INTEGER NOT NULL CHECK(source_episode>0),
+    PRIMARY KEY(provider_id,media_type,tmdb_id,season,episode),
+    CHECK((media_type='movie' AND season=0 AND episode=0) OR (media_type='tv' AND season>0 AND episode>0))
+  );
+`, String.raw`
+  ALTER TABLE anime_episode_sources ADD COLUMN available INTEGER NOT NULL DEFAULT 1 CHECK(available IN (0,1));
+`, String.raw`
+  ALTER TABLE anime_episode_sources ADD COLUMN provider_origin TEXT;
+  UPDATE anime_episode_sources SET provider_origin=(SELECT base_url FROM stream_providers WHERE id=provider_id);
+`, String.raw`
+  ALTER TABLE stream_providers ADD COLUMN iframe_send_origin INTEGER NOT NULL DEFAULT 0 CHECK(iframe_send_origin IN (0,1));
+  CREATE INDEX anime_episode_sources_title ON anime_episode_sources(media_type,tmdb_id,season,episode);
+`, String.raw`
+  CREATE TABLE anime_confirmed_mappings (
+    media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')), tmdb_id INTEGER NOT NULL CHECK(tmdb_id>0), season INTEGER NOT NULL,
+    anilist_id INTEGER NOT NULL CHECK(anilist_id>0), mal_id INTEGER CHECK(mal_id>0),
+    episode_count INTEGER NOT NULL CHECK(episode_count>0), absolute_start INTEGER CHECK(absolute_start>0), expires_at INTEGER NOT NULL,
+    PRIMARY KEY(media_type,tmdb_id,season), CHECK((media_type='movie' AND season=0) OR (media_type='tv' AND season>0))
+  );
+`, String.raw`
+  ALTER TABLE stream_providers ADD COLUMN iframe_refusal TEXT CHECK(iframe_refusal IS NULL OR length(iframe_refusal) BETWEEN 1 AND 500);
+  -- Recompute earlier automatic matches with the new ambiguity checks.
+  DROP TABLE anime_confirmed_mappings;
+  CREATE TABLE anime_confirmed_mappings (
+    media_type TEXT NOT NULL CHECK(media_type IN ('movie','tv')), tmdb_id INTEGER NOT NULL CHECK(tmdb_id>0), season INTEGER NOT NULL,
+    anilist_id INTEGER NOT NULL CHECK(anilist_id>0), mal_id INTEGER CHECK(mal_id>0),
+    first_tmdb_episode INTEGER NOT NULL, last_tmdb_episode INTEGER NOT NULL CHECK(last_tmdb_episode>=first_tmdb_episode),
+    first_provider_episode INTEGER NOT NULL CHECK(first_provider_episode>0), absolute_start INTEGER CHECK(absolute_start>0),
+    confirmed_by_admin INTEGER NOT NULL DEFAULT 0 CHECK(confirmed_by_admin IN (0,1)), expires_at INTEGER,
+    PRIMARY KEY(media_type,tmdb_id,season,first_tmdb_episode,last_tmdb_episode),
+    CHECK((media_type='movie' AND season=0 AND first_tmdb_episode=0 AND last_tmdb_episode=0) OR
+          (media_type='tv' AND season>0 AND first_tmdb_episode>0)),
+    CHECK((confirmed_by_admin=1 AND expires_at IS NULL) OR (confirmed_by_admin=0 AND expires_at IS NOT NULL))
+  );
 `];
 
 export function migrate(db: DatabaseSync) {

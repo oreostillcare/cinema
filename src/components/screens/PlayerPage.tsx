@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ChevronLeft } from "../ui/Icons";
@@ -11,10 +11,15 @@ import { useProviderPlayback } from "../../hooks/useProviderPlayback";
 import { leavePlayer, playerHref } from "../../lib/playerNavigation";
 import { recordRecentlyPlayed } from "../../lib/recentlyPlayed";
 import { getTvSeason } from "../../api/details";
+import type { AnimeAudio, IframePlaybackSettings, MediaType } from "../../lib/providers/types";
+import { iframeReferrerPolicy, iframeSandbox } from "../../lib/providers/iframe";
+import { ProviderFrame, providerFrameError } from "../ui/ProviderFrame";
+import { AnimeMatchReviewPanel } from "../ui/AnimeMatchReview";
 
 const DirectPlayer = dynamic(() => import("./DirectPlayer"), { ssr: false });
+const animeAudioLabels: Record<AnimeAudio, string> = { sub: "Subbed / Original", dub: "Dubbed", original: "Provider-controlled" };
 
-function EmbedPlayer({ url, title }: { url: string; title: string }) {
+function EmbedPlayer({ url, title, settings }: { url: string; title: string; settings: IframePlaybackSettings }) {
   const [loaded, setLoaded] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -23,21 +28,21 @@ function EmbedPlayer({ url, title }: { url: string; title: string }) {
     return () => clearTimeout(timer);
   }, [loaded, attempt]);
   return <div className="relative min-h-0 flex-1 rounded-xl overflow-hidden bg-black">
-    <iframe key={attempt} title={title} src={url} onLoad={() => { setLoaded(true); setTimedOut(false); }} className="h-full w-full" sandbox="allow-scripts allow-same-origin allow-presentation" referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
-    {!loaded && <div className="absolute inset-0 grid place-content-center bg-black/90 p-6 text-center" role="status">{timedOut ? <><p>Source did not respond in time.</p><button className="cinema-secondary mt-4" onClick={() => { setLoaded(false); setTimedOut(false); setAttempt(value => value + 1); }}>Retry Source</button></> : <p className="text-zinc-400">Loading external player…</p>}</div>}
+    <ProviderFrame key={attempt} title={title} url={url} settings={settings} onLoad={() => { setLoaded(true); setTimedOut(false); }} />
+    {!loaded && !providerFrameError(url) && <div className="absolute inset-0 grid place-content-center bg-black/90 p-6 text-center" role="status">{timedOut ? <><p>Source did not respond in time.</p><button className="cinema-secondary mt-4" onClick={() => { setLoaded(false); setTimedOut(false); setAttempt(value => value + 1); }}>Retry Source</button></> : <p className="text-zinc-400">Loading external player…</p>}</div>}
   </div>;
 }
 
-export default function PlayerPage() {
+export default function PlayerPage({ type: playbackType, id, season, episode }: { type: MediaType; id: number; season: number; episode: number }) {
   const router = useRouter();
-  const params = useParams<Record<string, string>>();
-  const id = Number(params.id);
-  const season = Number(params.season);
-  const episode = Number(params.episode);
-  const playbackType = params.type === "tv" ? "tv" : "movie";
-  const details = useTitleDetails(Number.isFinite(id) ? id : NaN, playbackType);
+  const details = useTitleDetails(id, playbackType);
   const isAnime = !!(details.data && !details.isError && "genres" in details.data && details.data.genres?.some(g => g.id === 16) && "original_language" in details.data && details.data.original_language === "ja");
-  const playback = useProviderPlayback(playbackType, id, season, episode, isAnime);
+  const playback = useProviderPlayback(playbackType, id, season, episode, isAnime, !!details.data);
+  const matchReview = playback.animeReview && <AnimeMatchReviewPanel review={playback.animeReview} identity={{ type: playbackType, tmdbId: id, season, episode }} admin={playback.admin} onConfirmed={playback.refresh} />;
+  const preferredAudio = playback.preferences.audioPreference;
+  const selectedAudio = playback.selectedAnimeAudio;
+  const playerKey = JSON.stringify([playbackType, id, season, episode, playback.selected?.id, playback.url, selectedAudio]);
+  const audioUnavailable = (preferredAudio === "sub" || preferredAudio === "dub") && !playback.animeVariants.some(variant => variant.audio === preferredAudio || variant.audio === "original");
   const [neighbors, setNeighbors] = useState<{ previous?: string; next?: string }>({});
   const [marked, setMarked] = useState(false);
   const [markError, setMarkError] = useState("");
@@ -65,18 +70,19 @@ export default function PlayerPage() {
       const links: { previous?: string; next?: string } = {};
       if (index > 0) links.previous = playerHref("tv", id, season, episodes[index - 1]);
       if (index < episodes.length - 1) links.next = playerHref("tv", id, season, episodes[index + 1]);
+      if (!cancelled) setNeighbors({ ...links });
       const numbers = details.seasonOptions.map(s => s.season_number).sort((a, b) => a - b);
       const seasonIndex = numbers.indexOf(season);
       if (index === 0 && seasonIndex > 0) {
         const prevSeason = numbers[seasonIndex - 1];
-        const prev = await getTvSeason(id, prevSeason);
-        const last = Math.max(...(prev.episodes ?? []).map((item: {episode_number: number}) => item.episode_number));
+        const prev = await getTvSeason(id, prevSeason).catch(() => null);
+        const last = Math.max(...(prev?.episodes ?? []).map((item: {episode_number: number}) => item.episode_number));
         if (Number.isFinite(last)) links.previous = playerHref("tv", id, prevSeason, last);
       }
       if (index === episodes.length - 1 && seasonIndex >= 0 && seasonIndex < numbers.length - 1) {
         const nextSeason = numbers[seasonIndex + 1];
-        const next = await getTvSeason(id, nextSeason);
-        const first = Math.min(...(next.episodes ?? []).map((item: {episode_number: number}) => item.episode_number));
+        const next = await getTvSeason(id, nextSeason).catch(() => null);
+        const first = Math.min(...(next?.episodes ?? []).map((item: {episode_number: number}) => item.episode_number));
         if (Number.isFinite(first)) links.next = playerHref("tv", id, nextSeason, first);
       }
       if (!cancelled) setNeighbors(links);
@@ -101,12 +107,23 @@ export default function PlayerPage() {
       <div className="min-w-0 flex-1"><h1 className="truncate text-lg font-semibold">{details.title || "Player"}</h1>{validEpisode && <p className="text-xs text-zinc-400">Season {season} · Episode {episode}</p>}</div>
       {!isFullscreen && <PlayerSourcePicker providers={playback.providers} selectedId={playback.selected?.id ?? null} loading={playback.loading} onSelect={playback.select} />}
     </header>
+    {isAnime && playback.animeVariants.length > 0 && <div className="flex flex-wrap items-center gap-3 pb-3 text-xs text-zinc-400">
+      {playback.animeVariants.length > 1 ? <label className="flex items-center gap-2">Anime Audio<select className="cinema-input w-auto" value={playback.selectedAnimeAudio ?? ""} onChange={event => playback.selectAnimeAudio(event.target.value as AnimeAudio)}>{playback.animeVariants.map(variant => <option key={variant.audio} value={variant.audio}>{animeAudioLabels[variant.audio]}</option>)}</select></label> : <span>Anime Audio · {animeAudioLabels[playback.animeVariants[0].audio]}</span>}
+      {audioUnavailable && <span role="status">{preferredAudio === "dub" ? "Dubbed" : "Subbed"} version unavailable from this source.</span>}
+    </div>}
     {playback.loading || details.loading ? <div className="grid flex-1 place-items-center text-zinc-400" role="status">Loading player…</div> : playback.error ? <div className="grid flex-1 place-content-center gap-4 p-5 text-center"><p role="alert">{playback.error}</p><button className="cinema-secondary" onClick={() => void playback.refresh()}>Retry Sources</button></div> : playback.url && playback.selected ? (
-      playback.selected.playbackMode === "embed" ? <EmbedPlayer key={`${playback.url}:${reload}`} title={details.title || "External player"} url={playback.url} /> : <DirectPlayer key={playback.url} url={playback.url} provider={playback.selected} type={playbackType} season={season} episode={episode} id={id} preferences={playback.preferences} hasNext={!!neighbors.next} next={() => { if (neighbors.next) router.push(neighbors.next); }} />
-    ) : <div className="grid flex-1 place-content-center gap-4 p-6 text-center"><h2 className="text-2xl font-semibold">No Authorized Source Available</h2><p className="max-w-md text-sm text-zinc-400">Ask your administrator to configure an enabled provider supporting this title.</p><Link href="/settings" className="cinema-primary justify-self-center">Settings</Link></div>}
+      playback.selected.playbackMode === "embed" ? <EmbedPlayer key={`${playerKey}:${iframeSandbox(playback.selected)}:${iframeReferrerPolicy(playback.selected)}:${reload}`} title={details.title || "External player"} url={playback.url} settings={playback.selected} /> : <DirectPlayer key={playerKey} url={playback.url} provider={playback.selected} type={playbackType} season={season} episode={episode} id={id} preferences={{ ...playback.preferences, audioPreference: selectedAudio === "sub" || selectedAudio === "dub" ? selectedAudio : preferredAudio }} subtitleUrls={playback.animeSubtitleUrls} hasNext={!!neighbors.next} next={() => { if (neighbors.next) router.push(neighbors.next); }} />
+    ) : <div className={`grid min-h-0 flex-1 ${matchReview ? "content-start" : "content-center"} justify-items-center gap-4 overflow-y-auto p-6 text-center`}>
+      <h2 className="text-2xl font-semibold">{isAnime ? "Anime Source Resolution Failed" : "No Authorized Source Available"}</h2>
+      <p className="max-w-md text-sm text-zinc-400">{playback.emptyReason ?? (isAnime ? `No playable source was resolved for ${validEpisode ? `season ${season}, episode ${episode}` : "this film"}.` : details.isError ? "TMDB could not load the title and no compatible source is available." : "Ask your administrator to configure an enabled provider supporting this title.")}</p>
+      {playback.unavailableAnimeSources.length > 0 && <ul className="max-w-xl space-y-2 text-left text-sm text-zinc-300" aria-label="Source resolution errors">{playback.unavailableAnimeSources.map(source => <li key={source.provider.id}><span className="font-medium text-white">{source.provider.name}</span> · {source.unavailableReason}</li>)}</ul>}
+      {matchReview}
+      <button className="cinema-secondary" onClick={() => void playback.refresh()}>Retry Sources</button><Link href="/settings" className="cinema-primary">Settings</Link>
+    </div>}
+    {playback.url && isAnime && playback.unavailableAnimeSources.length > 0 && <details className="mt-2 max-h-[40vh] overflow-y-auto rounded-lg bg-white/5 p-2 text-xs text-zinc-400"><summary className="cursor-pointer">Unavailable Anime Sources ({playback.unavailableAnimeSources.length})</summary><ul className="my-2 space-y-1">{playback.unavailableAnimeSources.map(source => <li key={source.provider.id}><span className="font-medium text-zinc-200">{source.provider.name}</span> · {source.unavailableReason}</li>)}</ul>{matchReview}</details>}
     <footer className="flex flex-wrap items-center justify-between gap-2 pt-3">
       <div className="flex gap-2">{neighbors.previous && <Link className="cinema-secondary" href={neighbors.previous}>Previous Episode</Link>}{neighbors.next && <Link className="cinema-secondary" href={neighbors.next}>Next Episode</Link>}</div>
-      {playback.selected?.playbackMode === "embed" && <div className="flex flex-wrap items-center gap-3"><p className="text-xs text-zinc-400">External player controls and availability vary by provider.</p><button className="cinema-secondary" onClick={() => setReload(value => value + 1)}>Reload Source</button><button className="cinema-secondary" disabled={marked} onClick={() => void markWatched()}>{marked ? "Watched ✓" : "Mark Watched"}</button></div>}
+      {playback.selected?.playbackMode === "embed" && <div className="flex flex-wrap items-center gap-3"><p className="text-xs text-zinc-400">{playback.selected.iframePermissions.includes("allow-same-origin") ? "The provider’s origin is preserved. Its servers still control resource access." : "The iframe origin is isolated. Providers that require storage or origin-based requests need administrator-approved compatibility settings."}</p><button className="cinema-secondary" onClick={() => setReload(value => value + 1)}>Reload Source</button><button className="cinema-secondary" disabled={marked} onClick={() => void markWatched()}>{marked ? "Watched ✓" : "Mark Watched"}</button></div>}
       {markError && <p role="alert" className="text-xs text-red-300">{markError}</p>}
     </footer>
   </main>;

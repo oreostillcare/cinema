@@ -6,6 +6,7 @@ import { migrate } from "./migrations";
 
 const state = globalThis as typeof globalThis & { streamingDatabases?: Map<string, DatabaseSync> };
 const connections = state.streamingDatabases ??= new Map();
+const checkedConnections = new WeakSet<DatabaseSync>();
 export function databasePath() {
   return resolve(/* turbopackIgnore: true */ process.env.DATABASE_PATH || "./data/streaming.db");
 }
@@ -25,6 +26,7 @@ export function openDatabase(path: string) {
 export function getDatabase() {
   const path = databasePath();
   let db = connections.get(path);
-  if (!db?.isOpen) { db = openDatabase(path); connections.set(path, db); }
+  if (!db?.isOpen) { db = openDatabase(path); connections.set(path, db); checkedConnections.add(db); }
+  else if (!checkedConnections.has(db)) { migrate(db); checkedConnections.add(db); }
   return db;
 }

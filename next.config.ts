@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
+  allowedDevOrigins: ["192.168.1.6"],
   output: process.env.CINEMA_STANDALONE === "1" ? "standalone" : undefined,
   serverExternalPackages: ["node-cron"],
   outputFileTracingIncludes: {

@@ -6,9 +6,10 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Attribution } from "@/components/layout/Attribution";
 import { listProviders } from "@/api/providers";
 import type { Provider } from "@/lib/providers/types";
+import { hasDedicatedAnime } from "@/lib/providers/templates";
 
 const ProviderSettings = dynamic(() => import("@/components/ui/ProviderSettings").then(m => m.ProviderSettings), { ssr: false });
-const defaults = { subtitleLanguage: "off", subtitleSize: "medium", subtitleStyle: "standard", audioPreference: "original", autoNext: false, providerMovie: "", providerTv: "" };
+const defaults = { subtitleLanguage: "off", subtitleSize: "medium", subtitleStyle: "standard", audioPreference: "original", autoNext: false, providerMovie: "", providerTv: "", providerAnime: "" };
 
 export default function SettingsPage() {
   const [user, setUser] = useState<{ username: string; role: string } | null>(null);
@@ -53,6 +54,7 @@ export default function SettingsPage() {
           <label className="text-sm text-zinc-300">Anime audio<select className="cinema-input mt-1" value={prefs.audioPreference} onChange={e => setPrefs(p => ({ ...p, audioPreference: e.target.value }))}><option value="original">Original audio</option><option value="sub">Japanese / subbed</option><option value="dub">English / dubbed</option></select></label>
           <label className="flex items-center gap-3 text-sm text-zinc-300"><input type="checkbox" checked={prefs.autoNext} onChange={e => setPrefs(p => ({ ...p, autoNext: e.target.checked }))} />Automatically play next episode</label>
           {(["Movie", "Tv"] as const).map(kind => <label key={kind} className="text-sm text-zinc-300">Preferred {kind === "Tv" ? "TV" : "movie"} source<select className="cinema-input mt-1" value={prefs[`provider${kind}`]} onChange={e => setPrefs(p => ({ ...p, [`provider${kind}`]: e.target.value }))}><option value="">Use default</option>{providers.filter(p => kind === "Movie" ? p.movieTemplate : p.tvTemplate).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>)}
+          <label className="text-sm text-zinc-300">Preferred anime source<select className="cinema-input mt-1" value={prefs.providerAnime} onChange={e => setPrefs(p => ({ ...p, providerAnime: e.target.value }))}><option value="">Use default</option>{providers.filter(p => hasDedicatedAnime(p) || p.animeEnabled).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         </div><p className="text-xs text-zinc-400">Preferences apply when supported by direct video or the selected source. Embedded players manage their own controls.</p><button type="submit" disabled={busy} className="cinema-primary justify-self-start">Save Preferences</button>
       </form>
       {user?.role === "admin" && <><section className="cinema-panel"><h2 className="text-lg font-semibold">Authorized Providers</h2><p className="mt-2 mb-4 text-sm text-zinc-400">Enable providers only after confirming access and embedding rights and adding their origins to the server allowlist.</p><button className="cinema-secondary" onClick={() => setSettings(true)}>Manage Sources</button></section><form className="cinema-panel grid gap-4" onSubmit={e => void submit(e, "PUT")}><h2 className="text-lg font-semibold">Add Viewer Account</h2><label className="text-sm">Username<input required minLength={3} maxLength={32} name="username" autoComplete="off" spellCheck={false} className="cinema-input mt-1" /></label><label className="text-sm">Password<input required minLength={12} maxLength={128} name="password" type="password" autoComplete="new-password" className="cinema-input mt-1" /></label><button type="submit" disabled={busy} className="cinema-primary justify-self-start">Create Account</button></form></>}

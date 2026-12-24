@@ -43,13 +43,13 @@ Open http://localhost:3010. Metadata is unavailable until a valid TMDB key is co
 | CINEMA_ADMIN_USER | First administrator username (default admin). |
 | CINEMA_ADMIN_PASSWORD | First administrator password, 12–128 characters. |
 | CINEMA_PROVIDER_DOMAINS | Comma-separated exact HTTPS origins or public domain names confirmed to be authorized. |
-| CINEMA_SECURE_COOKIES | Set to true when serving Cinema via HTTPS. Default false permits the specified private HTTP LAN deployment. |
+| CINEMA_SECURE_COOKIES | Use true for HTTPS. The production Compose service always sets true. The local example uses false for HTTP development. |
 | DATABASE_PATH | Persistent SQLite path (default ./data/streaming.db). Compose overrides it with /app/data/streaming.db. |
 | IMDB_AUTO_REFRESH | Opt in to the official IMDb noncommercial dataset download and background refresh with true. Default false. |
 
 Use Settings to create viewer accounts, manage permitted providers as an administrator, save playback preferences and sign out. Each account has a separate watchlist, favorites, history, recently viewed titles, preferences and playback progress. Sessions expire after seven days. Authentication and mutation routes are server-validated. Provider management is restricted to administrator accounts.
 
-For LAN use, restrict the application to a trusted network. HTTP does not encrypt credentials or cookies in transit. For remote private access, arrange a private HTTPS reverse proxy or approved private VPN setup separately and turn on secure cookies. The Compose file only publishes the designated LAN port.
+The production configuration binds Cinema to the Ubuntu host’s loopback interface. Tailscale Serve provides the private HTTPS URL used by browsers, including features that require a secure context.
 
 ## Discovery and metadata
 
@@ -63,7 +63,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. The app
 
 ## Authorized streaming providers
 
-All existing provider entries are disabled during migration because prior authorization is unverified. New providers also start disabled in the settings form.
+The original account migration disabled legacy provider entries pending authorization. New providers start disabled in the settings form. The iframe profile migration preserves current provider settings and assigns Strict to existing embeds.
 
 1. Confirm that your source permits your account to access and embed or play the relevant content.
 2. Add its exact HTTPS origin to `CINEMA_PROVIDER_DOMAINS` and restart Cinema.
@@ -78,11 +78,35 @@ Template placeholders:
 | Movie | `{tmdbId}` |
 | TV episode | `{tmdbId}`, `{season}`, `{episode}` |
 
-For example, if your authorized provider documents such a route, use `https://provider.example/movie/{tmdbId}` or `https://provider.example/series/{tmdbId}/{season}/{episode}`. These are placeholders, not working sources. Templates must use the same HTTPS origin as the base URL. Movie and TV IDs remain distinct, and the anime compatibility option enables a provider for TMDB anime titles.
+If your authorized provider documents such a route, use a template like `https://provider.example/movie/{tmdbId}` or `https://provider.example/series/{tmdbId}/{season}/{episode}`. Templates must use the same HTTPS origin as the base URL. Movie and TV IDs remain distinct. The **Also allow these movie/TV templates for TMDB anime** option allows an existing movie or TV template to appear for recognized anime titles.
 
-Cinema validates provider domains, template syntax, HTTPS, positive identifiers and origin equivalence. Provider URLs are resolved locally and no server-side request is sent to a video host. A browser content security policy also restricts iframe, media and network requests to approved origins. Add any additional documented HLS CDN origins to the allowlist if genuinely necessary. Cross-origin embeds use a restricted iframe sandbox. Some providers' embedding policies or required sandbox permissions may make them incompatible.
+Cinema resolves provider URLs locally and the browser requests the media directly. The Content Security Policy restricts iframe, media and browser network requests to approved origins. Add any additional documented HLS CDN origins to the allowlist if necessary.
 
 You can change enabled sources in the player, set per-account defaults, and retry a source if it fails. Third-party players may introduce their own advertising or subscription requirements. Cinema itself contains no advertising, analytics or advertising redirects.
+
+### Iframe security profiles
+
+- **Strict** is the default. It permits scripts, fullscreen and supported media controls in a sandbox with an isolated origin and no referrer.
+- **Compatibility** is for trusted external providers. In **Manage Sources**, select only the options required by the provider's documented embed. The available sandbox options cover the provider origin and storage, in-frame forms, the Presentation API and user-initiated storage access. An independent option sends Cinema's origin as the referrer for official players that require it. Record the documentation or reason before saving. [HTML sandbox specification](https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-iframe-element), [YouTube embedded player requirements](https://developers.google.com/youtube/terms/required-minimum-functionality)
+
+Both profiles restrict pop-ups, top-level navigation and downloads and require a different hostname from Cinema. Providers retain control over whether a title can be embedded. An iframe load event can confirm that the browser loaded a frame while actual playback remains provider-controlled.
+
+If an authorized player documents a requirement for localStorage or origin-based requests, select **Compatibility → Provider origin and storage** and record the provider’s documentation. A `null` origin and denied storage are expected in Strict mode. Preserving the provider’s origin can resolve origin-dependent requests when the resource server permits them. The resource server still controls CORS and the browser still controls third-party storage access.
+
+When a provider explicitly refuses embedding, record its policy or the browser’s response-header error in **Embedding refusal**. Cinema marks the source incompatible and removes it from playback and preview. The saved profile remains available if an administrator later verifies a policy change and clears the refusal. An iframe timeout or load event alone does not establish compatibility. [CSP frame-ancestors](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors), [X-Frame-Options](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options)
+
+### Dedicated anime sources
+
+1. In **Settings → Manage Sources**, add or edit an authorized provider. In **Dedicated Anime Source**, select its identifier system and episode numbering. Enter its documented **Subbed / Original** and/or **Dubbed** template. Anime-only providers can leave the movie and TV templates empty.
+2. For an AniList or MyAnimeList provider, Cinema searches English, Japanese, Romanized and native title variants. It ranks matches using title, format, premiere, episode count and release structure. It auto-maps only a uniquely supported release and episode range, including date-aligned split releases or continuous numbering where the metadata supports it. The confirmed AniList entry’s `idMal` supplies the separate MyAnimeList ID. [AniList Media fields](https://docs.anilist.co/reference/object/media), [TMDB season metadata](https://developer.themoviedb.org/reference/tv-season-details)
+3. In **Anime Title & Episode Mappings**, enter the verified identifiers or numbering when needed. Manual values and per-episode overrides take precedence. Enter the provider season and first episode for season-based numbering, or the absolute episode corresponding to episode 1 of the TMDB season. An absolute start of `13` resolves season episode `2` to absolute episode `14`. Automatic absolute offsets require a contiguous earlier season list with known episode counts. A TMDB season-based provider uses native TMDB numbering unless explicitly overridden. For films the mapping form uses season and episode `0` to identify the film.
+4. Add a **Provider Episode Override** for releases with different numbering, individual official embed IDs or unavailability. An override takes precedence over the title mapping for that provider and episode. For content from a rights holder's official channel, use the provider's documented `embed/{animeId}` path if it permits embedding and map the exact official episode ID. [YouTube embed URL format](https://developers.google.com/youtube/player_parameters)
+
+When Cinema shows ranked **AniList candidates** on the playback error screen, an administrator can review the premiere, formats, IDs and episode totals and confirm the right entry. Set the TMDB episode range and its first AniList episode, and optionally set the provider’s absolute episode at the start of the TMDB season. Confirmed ranges persist in SQLite and appear under **Manage Sources → Anime Title & Episode Mappings → Confirmed releases**. A TMDB season spanning multiple catalog entries can have a separately confirmed range for each release.
+
+Templates use `{animeId}` for the selected namespace and `{episode}` for the resolved episode number. For a catalog-entry URL that uses only a season’s AniList or MyAnimeList ID and an episode number, choose **Within the season or catalog entry**. Include `{season}` when the provider documents a separate season parameter. A TMDB season-based template requires it. A provider-specific embed ID can uniquely identify an episode by itself. Dedicated direct-media sources can also supply a same-origin WebVTT template with `{language}` (`en` or `fil`). Embedded players expose their own audio and caption controls.
+
+Set **Preferred anime source**, **Anime audio** and subtitle preferences in **Settings**. If the preferred anime source is available, Cinema uses it and selects the preferred audio variant when offered. Otherwise it looks for a mapped source with the preferred audio, then uses the configured source order. The player shows the failed title, numbering or provider check for each unavailable source and offers retry and source switching. Anime episodes use TV episode paths and require provider episode URLs.
 
 ### Playback capabilities
 
@@ -106,27 +130,45 @@ An administrator may set an authorized WebVTT template for a direct provider usi
 
 OpenSubtitles was investigated. Its current API requires a developer key, application identification, appropriate account authorization and a release-specific file selection/download flow. No credentials or release mapping were supplied. Automatic download is therefore pending authorized configuration and matching implementation. See [OpenSubtitles API guide](https://blog.opensubtitles.com/opensubtitles/how-to-build-a-movie-subtitle-finder-cli-with-python-and-the-opensubtitles-api).
 
-## Docker Compose deployment
+## Ubuntu deployment with Docker Compose and Tailscale Serve
 
-Target Ubuntu host: Dell OptiPlex 3046 Micro, 192.168.1.200, port 3010, directory `/srv/homelab/compose/cinema/`. Use these commands after confirming deployment with the server owner.
+Use `/srv/homelab/compose/cinema/` on the Ubuntu homelab when deployment is authorized. Install Docker Engine 28 or later with Compose and connect the host to the tailnet. Enable MagicDNS and HTTPS certificates. Docker Engine versions before 28 can expose a loopback-published port to other hosts on the same network segment. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing), [Tailscale HTTPS prerequisites](https://tailscale.com/docs/features/tailscale-serve)
 
-Copy or clone this repository into the dedicated deployment directory, then:
+Clone the private repository into the deployment directory using authenticated Git. Prepare the local environment file before starting the service.
 
 ```bash
 cd /srv/homelab/compose/cinema
-cp .env.example .env
+umask 077
+if [ ! -f .env ]; then cp .env.example .env; fi
 chmod 600 .env
 nano .env
 docker compose config --quiet
 docker compose build cinema
 docker compose up -d cinema
 docker compose ps cinema
-docker compose logs --tail=100 cinema
+curl --fail http://127.0.0.1:3010/api/health/ping
 ```
 
-The multi-stage Dockerfile uses a Node 24 slim runtime, Next.js standalone output and non-root user. Compose starts only `josh_cinema`, with a named volume for SQLite and configuration persisted in SQLite plus the protected environment file. The health check tests server/database responsiveness. Only `192.168.1.200:3010` is published. Visit http://192.168.1.200:3010 from the LAN. Existing Jellyfin, Immich, AdGuard Home, Homepage, Portainer, Cockpit and Tailscale services use their independent deployments.
+Set the Ubuntu instance’s bootstrap administrator password, TMDB key, and approved provider origins in `.env`. Compose publishes port `3010` on `127.0.0.1` and forces `CINEMA_SECURE_COOKIES=true`. The container uses the existing named volume for SQLite and runs as a non-root user. The loopback HTTP address is for the proxy and health probes. Use the Tailscale HTTPS address for browser sign-in.
+
+Check existing Serve routes before adding Cinema. If another service uses the HTTPS root on port 443, choose an unused HTTPS port with `--https` and use the URL shown in the status output. Keep the route in Tailscale Serve for tailnet-only access. [Tailscale Serve CLI](https://tailscale.com/docs/reference/tailscale-cli/serve), [Private Docker server example](https://tailscale.com/docs/solutions/host-private-server-docker)
+
+```bash
+sudo tailscale serve status
+sudo tailscale serve --bg --https=443 http://127.0.0.1:3010
+sudo tailscale serve status
+```
+
+Verify that Serve reports tailnet-only access and the target `http://127.0.0.1:3010`. Open the reported `https://…ts.net` URL from an authorized tailnet device, sign in, and check that `cinema_session` has the `Secure`, `HttpOnly`, and `SameSite=Strict` attributes. Confirm sign-in and playback on the HTTPS address and verify that the service is unreachable from a device outside the tailnet. Restrict access to the intended devices or users with your tailnet policy. [Tailscale Serve configuration](https://tailscale.com/docs/features/tailscale-serve)
 
 After initial sign-in, clear the bootstrap password from .env and re-create the Cinema service when convenient. Always retain the administrator credential in your password manager.
+
+### Recreate providers and anime mappings privately
+
+1. On the local instance, open **Settings → Manage Sources**. Record only the authorized provider names, exact origins, documented URL templates, playback format, ordering, and iframe policy decisions you intend to recreate. Keep any notes on a private device. Leave credentials, cookies, API keys, signed URLs and access tokens out of the notes and repository.
+2. Add the approved origins to the Ubuntu instance’s private `.env` and recreate the Cinema container to load the allowlist. In the HTTPS interface, recreate and enable the sources after verifying the provider permits playback from the new Cinema address. Reapply documented Compatibility permissions and recorded embedding refusals. Keep TMDB and bootstrap authentication values in the target’s `.env` or a password manager.
+3. Under **Anime Title & Episode Mappings**, recreate verified title/season mappings with separate TMDB, AniList and MyAnimeList IDs and the correct season or absolute offsets. Recreate any episode overrides against the new provider entry. For a previously confirmed split or alternate release, open the affected episode and confirm its AniList candidate and TMDB episode range again. Verify the identifiers, bounds, and audio variants before playback.
+4. Create the desired viewer accounts on the target and set their source and subtitle preferences. This procedure transfers selected configuration through the admin UI. Leave `streaming.db` and its WAL and SHM files in private storage, outside Git and shared artifacts.
 
 ### Backup, update and rollback
 
@@ -134,7 +176,9 @@ The entire SQLite database includes personal account data, hashes, sessions, pro
 
 ```bash
 cd /srv/homelab/compose/cinema
+umask 077
 mkdir -p backups
+chmod 700 backups
 docker compose exec -T cinema node -e 'const {DatabaseSync,backup}=require("node:sqlite"); const db=new DatabaseSync("/app/data/streaming.db"); backup(db,"/app/data/cinema-backup.db").then(()=>db.close()).catch(e=>{console.error(e.message);process.exit(1)})'
 docker compose cp cinema:/app/data/cinema-backup.db backups/cinema-backup.db
 chmod 600 backups/cinema-backup.db
@@ -183,7 +227,9 @@ npm run build
 npm test
 ```
 
-The integration tests start a local production server with a disposable SQLite database, random test credentials and test-only metadata fixtures. They cover authentication, provider authorization, discovery, title details, seasons, per-account libraries, preferences and playback progress. Set CINEMA_TEST_BROWSER to a local Chromium or Chrome executable to include visual checks at 390, 768 and 1440px. Optional CINEMA_TEST_LIVE_VIDEO=true uses the publicly available W3C Sintel test clip and HLS.js Big Buck Bunny example for browser-direct playback checks. CINEMA_TEST_LIVE_ANIME=true exercises AniList's public GraphQL metadata. For the Docker-style output, build with CINEMA_STANDALONE=1 and run the suite with CINEMA_TEST_STANDALONE=true. CINEMA_TEST_MEASURE=true samples the local Windows server's memory and idle CPU. Screenshots and temporary databases are stored in .test-build, which is ignored by Git.
+The integration tests start a local production server with a disposable SQLite database, random test credentials and test-only metadata fixtures. They cover authentication, provider authorization, iframe profiles, anime title and episode mappings, discovery, title details, seasons, per-account libraries, preferences and playback progress. Set `CINEMA_TEST_BROWSER` to a local Chromium or Chrome executable to check the iframe sandbox, origin-dependent requests, anime playback and responsive layouts at 390, 768 and 1440px. `CINEMA_TEST_DEV=true` runs the suite against the development server and checks the browser for React navigation warnings. `CINEMA_TEST_LIVE_VIDEO=true` uses the public W3C Sintel test clip and HLS.js Big Buck Bunny example for browser-direct playback checks. `CINEMA_TEST_LIVE_ANIME_MAPPING=true` checks real AniList and MyAnimeList identifiers from an isolated TMDB season fixture, and `CINEMA_TEST_LIVE_ANIME=true` checks the airing schedule. For the Docker-style output, build with `CINEMA_STANDALONE=1` and run the suite with `CINEMA_TEST_STANDALONE=true`. `CINEMA_TEST_MEASURE=true` samples the local Windows server's memory and idle CPU. Screenshots and temporary databases are stored in `.test-build`, which is ignored by Git.
+
+The suite verifies HTTPS proxy redirects, Secure session cookies, provider administration and cross-origin rejection with the forwarded headers Tailscale Serve uses. Set `CINEMA_TEST_SECURE_COOKIES=true` to also verify that the application issues Secure cookies independently of the forwarded protocol, as configured in Compose.
 
 For design and React performance guidance, the project-level Vercel skills are in .agents/skills. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the audit, implementation record, actual verification and pending credential-dependent work.
 
