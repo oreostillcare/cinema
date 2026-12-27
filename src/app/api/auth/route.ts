@@ -32,8 +32,9 @@ export async function POST(request: Request) {
     if (!attempts.take()) throw new ServiceError("RATE_LIMITED", "Too many sign-in attempts. Try again in a minute.");
     const body = await readBody(request) as Record<string, unknown> | null;
     const { username, password } = validateCredentials(body?.username, body?.password);
-    const result = await login(username, password);
-    return Response.json({ user: result.user }, { headers: { ...headers, "Set-Cookie": sessionCookie(result.token, request) } });
+    if (body?.rememberMe !== undefined && typeof body.rememberMe !== "boolean") throw ServiceError.validationFailed("Remember me must be a boolean.");
+    const result = await login(username, password, body?.rememberMe === true);
+    return Response.json({ user: result.user }, { headers: { ...headers, "Set-Cookie": sessionCookie(result.token, request, result.maxAge) } });
   } catch (error) { return failure(error); }
 }
 
