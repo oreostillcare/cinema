@@ -11,7 +11,6 @@ import { HeroSection } from "../layout/HeroSection";
 import { PosterCarousel } from "../rows/PosterCarousel";
 import { WatchlistRow } from "../rows/WatchlistRow";
 import { AnimeSchedule } from "../rows/AnimeSchedule";
-import { BrowseFilters } from "../rows/BrowseFilters";
 import { ContinueWatching } from "../rows/ContinueWatching";
 import { Attribution } from "../layout/Attribution";
 import { playerHref } from "../../lib/playerNavigation";
@@ -83,7 +82,6 @@ export default function HomePage() {
         <div className="mt-6 h-12 max-w-sm rounded-lg bg-white/10 motion-safe:animate-pulse" role="status" aria-label="Loading featured content" />}
       </section>}
     <div className="mx-auto max-w-[1920px]">
-      <BrowseFilters />
       <ContinueWatching />
       <WatchlistRow onOpen={open} />
       <AnimeSchedule />
