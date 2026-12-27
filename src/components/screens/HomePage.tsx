@@ -74,7 +74,7 @@ export default function HomePage() {
   const collections = feed?.collections ?? {};
   const featured = collections.featured ?? [];
   return <main ref={pageRef} className="home-page min-h-screen overflow-x-hidden bg-[#0a0a0a] text-white [--home-gutter:var(--browse-gutter)]">
-    <Navbar onSearchOpen={() => setSearchOpen(true)} />
+    <Navbar />
     {searchOpen && <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onOpenTitle={open} />}
     {featured.length ? <HeroSection items={featured} onPlay={item => router.push(playerHref(item.type, item.id), { scroll: false })} onDetails={open} rotationSuspended={searchOpen} /> :
       <section className="relative flex min-h-[50svh] flex-col justify-end bg-[radial-gradient(ellipse_at_75%_25%,#292842,#0a0a0a_70%)] px-[var(--browse-gutter)] pb-10 pt-28">

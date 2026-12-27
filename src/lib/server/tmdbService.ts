@@ -56,7 +56,8 @@ export async function discoverCatalog(category: string, type: "movie" | "tv", qu
 
 export async function search(
   query: string,
-  type: "multi" | "movie" | "tv" = "multi"
+  type: "multi" | "movie" | "tv" = "multi",
+  page = 1,
 ) {
   const endpoint =
     type === "movie"
@@ -66,11 +67,7 @@ export async function search(
       : "/search/multi";
 
   try {
-    const { data } = await createTmdbClient().get(endpoint, {
-      params: { query, include_adult: false },
-    });
-    const results = normalizeResults(data?.results ?? [], type === "multi" ? undefined : type);
-    return { results };
+    return await getListPage(endpoint, page, type === "multi" ? undefined : type, { query, include_adult: false });
   } catch (err: any) {
     throw ServiceError.internalServerError(`TMDB search failed: ${err.message}`);
   }

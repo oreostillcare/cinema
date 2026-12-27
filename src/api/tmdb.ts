@@ -13,6 +13,7 @@ export interface SearchResult {
   overview: string;
   vote_average: number | null;
   vote_count?: number | null;
+  popularity?: number;
   rating?: MediaRating;
   genres: string [];
   originalLanguage?: string | null;
