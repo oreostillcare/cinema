@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { type SearchResult, getTitleImages } from "../../api/tmdb";
-import { getMovieDetails, getTvDetails } from "../../api/details";
-import { localPreferences, saveLocalPreferences, subscribeActivity } from "../../lib/browserActivity";
+import { getTvDetails } from "../../api/details";
 import { useLiveRating } from "../../hooks/useLiveRating";
 import { useSlideshow } from "../../hooks/useSlideshow";
 import { InfoIcon, PlayIcon } from "../ui/Icons";
@@ -24,19 +23,9 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
   const [seasonCounts, setSeasonCounts] = useState<Record<string, number | null>>({});
   const [detailsFocused, setDetailsFocused] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [previewEnabled,setPreviewEnabled] = useState(false);
   const [visible,setVisible] = useState(false);
-  const [previewKeys,setPreviewKeys] = useState<Record<string,string|null>>({});
-  const [activePreview,setActivePreview] = useState<string|null>(null);
   const heroRef = useRef<HTMLElement>(null);
-  const requestedPreviews = useRef(new Set<string>());
-  useEffect(()=>{
-    const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
-    const connection=(navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}}).connection;
-    const update=()=>setPreviewEnabled(localPreferences().heroPreviews && !motion.matches && !connection?.saveData && !["slow-2g","2g"].includes(connection?.effectiveType ?? ""));
-    update(); motion.addEventListener("change",update); const stop=subscribeActivity(update);
-    return ()=>{motion.removeEventListener("change",update);stop();};
-  },[]);
+  const requestedSeasons = useRef(new Set<string>());
   useEffect(()=>{
     const node=heroRef.current; if(!node)return;
     let intersecting=false;
@@ -47,7 +36,7 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
   },[]);
   const requestedTitles = useRef(new Set<string>());
   const railRef = useRef<HTMLDivElement>(null);
-  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length, paused || detailsFocused || rotationSuspended || !visible, 700, previewEnabled ? 20000 : 10000);
+  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length, paused || detailsFocused || rotationSuspended || !visible, 700, 10000);
   const active = top10[activeIdx];
   const next = top10[(activeIdx + 1) % top10.length];
   const previous = prevIdx === null ? null : top10[prevIdx];
@@ -64,32 +53,18 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
         .then(({ logoUrl }) => setLogos(loaded => ({ ...loaded, [key]: logoUrl })))
         .catch(() => {});
 
-      // Fetch trailer and season metadata for only the current title, below.
     }
   }, [active, next]);
 
   useEffect(()=>{
-    if (!active || !visible) return;
+    if (!active || !visible || active.type!=="tv") return;
     const key=titleKey(active);
-    if (requestedPreviews.current.has(key)) return;
-    if (!previewEnabled && active.type!=="tv") return;
-    requestedPreviews.current.add(key);
-    void (active.type==="tv" ? getTvDetails(active.id) : getMovieDetails(active.id)).then(details=>{
-      if(active.type==="tv")setSeasonCounts(previous=>({...previous,[key]:details.number_of_seasons ?? null}));
-      const videos=(Array.isArray(details.videos?.results) ? details.videos.results : []) as {site?:string;official?:boolean;key?:string;type?:string}[];
-      const official=videos.filter(video=>video.site==="YouTube" && video.official===true && typeof video.key==="string" && /^[a-zA-Z0-9_-]{11}$/.test(video.key));
-      const best=official.find(video=>video.type==="Trailer") ?? official.find(video=>video.type==="Teaser");
-      setPreviewKeys(previous=>({...previous,[key]:best?.key ?? null}));
-    }).catch(()=>setPreviewKeys(previous=>({...previous,[key]:null})));
-  },[active,visible,previewEnabled]);
-  const currentKey=active ? titleKey(active) : "";
-  const trailerKey=previewKeys[currentKey];
-  useEffect(()=>{
-    if(!previewEnabled || !visible || paused || detailsFocused || rotationSuspended || !trailerKey) return;
-    const start=window.setTimeout(()=>setActivePreview(currentKey),2200);
-    const stop=window.setTimeout(()=>setActivePreview(null),14200);
-    return ()=>{window.clearTimeout(start);window.clearTimeout(stop);setActivePreview(null);};
-  },[currentKey,trailerKey,previewEnabled,visible,paused,detailsFocused,rotationSuspended]);
+    if (requestedSeasons.current.has(key)) return;
+    requestedSeasons.current.add(key);
+    void getTvDetails(active.id).then(details=>{
+      setSeasonCounts(previous=>({...previous,[key]:details.number_of_seasons ?? null}));
+    }).catch(()=>{});
+  },[active,visible]);
   useEffect(() => {
     const rail = railRef.current;
     const poster = rail?.children[activeIdx];
@@ -126,7 +101,6 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
             fetchPriority={activeIdx === 0 ? "high" : "auto"}
           />
         )}
-        {previewEnabled && visible && !paused && !rotationSuspended && !detailsFocused && activePreview === key && trailerKey && <iframe key={trailerKey} title="Muted official trailer preview" tabIndex={-1} className={styles.preview} src={`https://www.youtube-nocookie.com/embed/${trailerKey}?autoplay=1&mute=1&playsinline=1&controls=0&rel=0&end=12`} allow="autoplay; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" />}
       </div>
 
       <div className={`${heroDetails.shell} ${styles.content}`}>
@@ -160,7 +134,7 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
         </div>
 
         <div className={styles.picker}>
-          <div className="flex items-center justify-between gap-3"><h2 id="home-top-ten" className="text-sm font-semibold sm:text-base">Featured Today</h2><button type="button" aria-pressed={previewEnabled} className="text-xs text-zinc-300 hover:text-white" onClick={()=>saveLocalPreferences({heroPreviews:!localPreferences().heroPreviews})}>{previewEnabled?"Previews on":"Previews off"}</button><button type="button" className="text-xs text-zinc-300 hover:text-white" onClick={() => setPaused(value => !value)}>{paused ? "Resume" : "Pause"} slideshow</button></div>
+          <div className="flex items-center justify-between gap-3"><h2 id="home-top-ten" className="text-sm font-semibold sm:text-base">Featured Today</h2><button type="button" className="text-xs text-zinc-300 hover:text-white" onClick={() => setPaused(value => !value)}>{paused ? "Resume" : "Pause"} slideshow</button></div>
           <div className={styles.rail} ref={railRef} role="group" aria-label="Featured titles">
             {top10.map((item, index) => (
               <button

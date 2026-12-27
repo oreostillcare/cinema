@@ -48,7 +48,6 @@ export default function SettingsPage() {
           <label className="text-sm text-zinc-300">Subtitle appearance<select className="cinema-input mt-1" value={prefs.subtitleStyle} onChange={e => setPrefs(p => ({ ...p, subtitleStyle: e.target.value }))}><option value="standard">Standard</option><option value="contrast">High contrast</option><option value="yellow">Yellow text</option></select></label>
           <label className="text-sm text-zinc-300">Anime audio<select className="cinema-input mt-1" value={prefs.audioPreference} onChange={e => setPrefs(p => ({ ...p, audioPreference: e.target.value }))}><option value="original">Original audio</option><option value="sub">Japanese / subbed</option><option value="dub">English / dubbed</option></select></label>
           <label className="flex items-center gap-3 text-sm text-zinc-300"><input type="checkbox" checked={prefs.autoNext} onChange={e => setPrefs(p => ({ ...p, autoNext: e.target.checked }))} />Automatically play next episode</label>
-          <label className="flex items-center gap-3 text-sm text-zinc-300"><input type="checkbox" checked={prefs.heroPreviews} onChange={e=>setPrefs(p=>({...p,heroPreviews:e.target.checked}))}/>Play muted featured previews</label>
 
 
         </div><p className="text-xs text-zinc-400">Preferences apply when supported by direct video or the selected source. Embedded players manage their own controls.</p><button type="submit" disabled={busy} className="cinema-primary justify-self-start">Save Preferences</button>
