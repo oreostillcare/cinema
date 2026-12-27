@@ -17,6 +17,7 @@
 
 .artwork {
   z-index: -1;
+  overflow: hidden;
   background: radial-gradient(ellipse at 75% 28%, #28252a, #0a0a0a 72%);
 }
 
@@ -211,11 +212,39 @@
   to { opacity: 1; transform: none; }
 }
 
-@media (max-width: 639px) {
+/* A trailer is a landscape frame, not a portrait-shaped hero background.
+   On narrow screens give artwork and the player the same 16:9 stage,
+   then lay the title, actions and picker out in normal document flow. */
+@media (max-width: 767px) {
+  .hero {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
+    padding-top: calc(44px + 1.6rem + 1px);
+  }
+
+  .artwork {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    flex: none;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+  }
+
+  .artwork img,
+  .artwork .portraitBackdrop {
+    object-position: center;
+  }
+
   .artwork::after {
-    background:
-      linear-gradient(0deg, #0a0a0a 0%, rgb(10 10 10 / 0.84) 35%, rgb(10 10 10 / 0.45) 62%, transparent 90%),
-      linear-gradient(180deg, rgb(0 0 0 / 0.45), transparent 24%);
+    pointer-events: none;
+    background: linear-gradient(0deg, #0a0a0a 0%, rgb(10 10 10 / 0.6) 12%, transparent 40%);
+  }
+
+  .content {
+    padding-block: 0.35rem var(--hero-bottom);
   }
 
   .picker {
@@ -246,5 +275,18 @@
   border: 0;
   pointer-events: none;
   background: transparent;
+}
+/* Cover the desktop artwork while preserving the player aspect ratio.
+   The container clips excess video instead of stretching the iframe. */
+@supports (width: 1cqw) {
+  @media (min-width: 768px) {
+    .artwork { container-type: size; }
+    .preview {
+      inset: 50% auto auto 50%;
+      width: max(100%, 177.7778cqh);
+      height: max(100%, 56.25cqw);
+      transform: translate(-50%, -50%);
+    }
+  }
 }
 @media (prefers-reduced-motion: reduce) { .preview { display: none; } }
