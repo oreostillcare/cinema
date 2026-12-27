@@ -56,13 +56,30 @@ export function rankCandidates(media: AniListMedia[], identity: AnimeIdentity, m
     const titles = [entry.title?.english, entry.title?.romaji, entry.title?.native, ...(entry.synonyms ?? [])]
       .filter((value): value is string => typeof value === "string" && !!value.trim()).map(value => value.normalize("NFKC").trim());
     const exact = titles.some(title => keys.has(titleKey(title)));
-    const normalized = !exact && identity.type === "tv" && titles.some(title => keys.has(titleKey(title.replace(splitSuffix, "").replace(seasonSuffix, ""))));
+    const targetYear = Number((metadata.date ?? (n === 1 ? metadata.seriesDate : undefined))?.slice(0,4));
+    const matchingYear = Number.isSafeInteger(targetYear) && targetYear > 0 && entry.startDate?.year === targetYear;
+    // A release-year suffix distinguishes remakes; only normalize it when
+    // both catalogs independently agree on the year.
+    const yearNamed = !exact && (identity.type === "movie" || n === 1) && matchingYear && titles.some(title => {
+      const suffix = title.match(/\s*\((\d{4})\)\s*$/);
+      return !!suffix && Number(suffix[1]) === targetYear && keys.has(titleKey(title.slice(0,suffix.index)));
+    });
+    const normalized = !exact && (yearNamed || (identity.type === "tv" && titles.some(title => keys.has(titleKey(title.replace(splitSuffix, "").replace(seasonSuffix, ""))))));
     const related = !exact && !normalized && titles.some(title => [...keys].some(key => key.length >= 6 && titleKey(title).startsWith(key)));
     if (!exact && !normalized && !related) return [];
 
     const start = premiere(entry);
-    const anchor = episodeAnchor(identity, metadata, start);
+    let anchor = episodeAnchor(identity, metadata, start);
     const total = positive(entry.episodes) ? entry.episodes : null;
+    // A small historic air-date discrepancy is acceptable only when the
+    // complete first-season episode list, count, title, year and format agree.
+    if (!anchor && identity.type === "tv" && n === 1 && (exact || yearNamed) &&
+        matchingYear && ["TV", "TV_SHORT"].includes(entry.format) && entry.status === "FINISHED" &&
+        total !== null && total === metadata.seasonCount && metadata.episodes.length === total &&
+        metadata.episodes.every((episode,index) => episode.episode_number === index + 1) &&
+        dateDistance(start, metadata.date) <= 31) {
+      anchor = { firstTmdbEpisode: 1, firstProviderEpisode: 1, kind: "Matching release year, nearby premiere and complete episode count" };
+    }
     const next = entry.nextAiringEpisode?.episode;
     const airing = entry.status === "RELEASING" || entry.status === "HIATUS" || positive(next);
     const episodeLimit = positive(next) ? Math.min(total ?? Infinity, next - 1) : airing ? null : total;
@@ -76,9 +93,13 @@ export function rankCandidates(media: AniListMedia[], identity: AnimeIdentity, m
       if (contiguous >= anchor.firstTmdbEpisode) range = { firstTmdbEpisode: anchor.firstTmdbEpisode, lastTmdbEpisode: contiguous, firstProviderEpisode: anchor.firstProviderEpisode };
     }
 
-    const evidence = [exact ? "Matching title or alias" : normalized ? "Matching title with season or part suffix" : "Related title"];
+    const evidence = [exact ? "Matching title or alias" : normalized ? (yearNamed ? "Matching title and release-year suffix" : "Matching title with season or part suffix") : "Related title"];
     const closeDate = dateDistance(start, metadata.date);
     let score = exact ? 50 : normalized ? 44 : 20;
+    if (identity.type === "movie" || n === 1) {
+      if (matchingYear) { score += 24; evidence.push("Release year agrees"); }
+      else if (targetYear > 0 && entry.startDate?.year) { score -= 30; evidence.push("Different release year"); }
+    }
     if (anchor) { score += 34; evidence.push(anchor.kind); }
     else if (closeDate <= 45) { score += 12; evidence.push("Nearby release date"); }
     const expected = anchor?.firstTmdbEpisode && metadata.seasonCount ? metadata.seasonCount - anchor.firstTmdbEpisode + 1 : null;
