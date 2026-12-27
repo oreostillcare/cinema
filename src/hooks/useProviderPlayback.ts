@@ -23,7 +23,6 @@ type Selection = { key: string; id: string; audio?: AnimeAudio };
 
 export function useProviderPlayback(type: MediaType, tmdbId: number, season: number, episode: number, anime: boolean, ready: boolean) {
   const key = JSON.stringify([type, tmdbId, season, episode, anime]);
-  const preferenceKey = anime ? "providerAnime" : type === "movie" ? "providerMovie" : "providerTv";
   const [data, setData] = useState<PlaybackData | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
@@ -63,11 +62,9 @@ export function useProviderPlayback(type: MediaType, tmdbId: number, season: num
   const eligible = compatibleProviders(current?.providers ?? [], type, anime);
   const preferences = current?.preferences ?? {};
   const desired = preferences.audioPreference === "dub" ? "dub" : preferences.audioPreference === "sub" ? "sub" : undefined;
-  const preferred = preferences[preferenceKey];
-  const matchingAudio = desired ? current?.sources.filter(source => source.unavailableReason === undefined).find(source => source.variants.some(variant => variant.audio === desired)) : undefined;
   const selected = anime
-    ? eligible.find(provider => provider.id === (currentSelection?.id ?? preferred)) ?? matchingAudio?.provider ?? eligible[0] ?? null
-    : selectProvider(eligible, type, currentSelection?.id ?? preferred);
+    ? eligible.find(provider => provider.id === currentSelection?.id) ?? eligible.find(provider => provider.isDefault) ?? eligible[0] ?? null
+    : selectProvider(eligible, type, currentSelection?.id);
   const source = anime ? current?.sources.find(entry => entry.provider.id === selected?.id) : undefined;
   const variants = source?.variants ?? [];
   const selectedVariant = variants.find(variant => variant.audio === (currentSelection?.audio ?? desired)) ?? variants[0];
@@ -76,7 +73,6 @@ export function useProviderPlayback(type: MediaType, tmdbId: number, season: num
     const provider = eligible.find(entry => entry.id === id);
     if (!provider) return;
     setSelection({ key, id: provider.id });
-    saveLocalPreferences({ [preferenceKey]: provider.id });
   }
 
   function selectAnimeAudio(audio: AnimeAudio) {

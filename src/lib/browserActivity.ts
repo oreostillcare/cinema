@@ -2,12 +2,12 @@
 
 import type { MediaType, SearchResult } from "../api/tmdb";
 import { getMovieDetails, getTvDetails } from "../api/details";
+import { activityPrefix } from "./activeProfile";
 
 export type LibraryKind = "watchlist" | "favorite" | "history" | "viewed";
 export type Progress = { type: MediaType; id: number; season: number; episode: number; position: number; duration: number; watched: number; mode: "direct" | "embed"; updatedAt: number };
 export const preferenceDefaults = { subtitleLanguage: "off", subtitleSize: "medium", subtitleStyle: "standard", audioPreference: "original", autoNext: false, providerMovie: "", providerTv: "", providerAnime: "", heroPreviews: true };
 export type LocalPreferences = typeof preferenceDefaults;
-const prefix = "cinema:device:v1:";
 const eventName = "cinema-device-activity";
 const memory = new Map<string, string>();
 let memoryOnly = false;
@@ -15,22 +15,22 @@ let memoryOnly = false;
 function read<T>(key: string, fallback: T): T {
   if (typeof window === "undefined") return fallback;
   try {
-    const raw = memoryOnly ? memory.get(key) : localStorage.getItem(prefix + key);
+    const raw = memoryOnly ? memory.get(activityPrefix() + key) : localStorage.getItem(activityPrefix() + key);
     return raw ? JSON.parse(raw) as T : fallback;
   } catch {
-    try { return JSON.parse(memory.get(key) ?? "null") ?? fallback; } catch { return fallback; }
+    try { return JSON.parse(memory.get(activityPrefix() + key) ?? "null") ?? fallback; } catch { return fallback; }
   }
 }
 function write(key: string, value: unknown) {
   if (typeof window === "undefined") return;
   const raw = JSON.stringify(value);
-  memory.set(key, raw);
-  try { if (!memoryOnly) localStorage.setItem(prefix + key, raw); } catch { memoryOnly = true; }
+  memory.set(activityPrefix() + key, raw);
+  try { if (!memoryOnly) localStorage.setItem(activityPrefix() + key, raw); } catch { memoryOnly = true; }
   window.dispatchEvent(new Event(eventName));
 }
 export function subscribeActivity(callback: () => void) {
   if (typeof window === "undefined") return () => {};
-  const storage = (event: StorageEvent) => { if (!event.key || event.key.startsWith(prefix)) callback(); };
+  const storage = (event: StorageEvent) => { if (!event.key || event.key.startsWith(activityPrefix())) callback(); };
   window.addEventListener(eventName, callback); window.addEventListener("storage", storage);
   return () => { window.removeEventListener(eventName, callback); window.removeEventListener("storage", storage); };
 }
@@ -76,5 +76,5 @@ export function rememberPlayback(title: SearchResult, season: number, episode: n
   const old = localProgress().find(item=>progressKey(item)===progressKey(identity));
   saveLocalProgress({...identity,mode,position:old?.position ?? 0,duration:old?.duration ?? 0,watched:old?.watched ?? 0});
 }
-export function localPreferences(): LocalPreferences { return {...preferenceDefaults,...read<Partial<LocalPreferences>>("preferences",{})}; }
+export function localPreferences(): LocalPreferences { return {...preferenceDefaults,...read<Partial<LocalPreferences>>("preferences",{}),providerMovie:"",providerTv:"",providerAnime:""}; }
 export function saveLocalPreferences(patch: Partial<LocalPreferences>) { const prefs={...localPreferences(),...patch}; write("preferences",prefs); return prefs; }

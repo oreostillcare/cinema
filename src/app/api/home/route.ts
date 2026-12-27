@@ -5,7 +5,7 @@ export const GET = routeHandler({}, async () => {
   const tasks = {
     featured: getTrending("all", "day"), trendingMovies: getTrending("movie", "day"), popularMovies: getPopular("movie"),
     trendingSeries: getTrending("tv", "day"), recent: discoverCatalog("recent", "movie", {}),
-    anime: discoverCatalog("anime", "tv", {}), airing: discoverCatalog("airing", "tv", {}),
+    anime: discoverCatalog("anime", "tv", {}), 
     korean: discoverCatalog("kdrama", "tv", {}), asian: discoverCatalog("asian", "tv", {}),
     topRated: getTopRated("movie"), recommended: Promise.resolve({ results: [] }),
   };

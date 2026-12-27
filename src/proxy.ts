@@ -4,7 +4,7 @@ import { approvedFrameOrigins, approvedOrigins } from "@/lib/server/providers/al
 
 export function proxy(request: NextRequest) {
   const login = request.nextUrl.pathname === "/login";
-  if (login && findSession(request.cookies.get(SESSION_COOKIE)?.value ?? "")) return NextResponse.redirect(new URL("/settings", request.url));
+  if (login && findSession(request.cookies.get(SESSION_COOKIE)?.value ?? "")) return NextResponse.redirect(new URL(request.nextUrl.searchParams.get("return") === "profiles" ? "/profiles" : "/settings", request.url));
   const response = NextResponse.next();
   const origins = [...approvedOrigins()].join(" ");
   const frameOrigins = approvedFrameOrigins(request).join(" ") || "'none'";

@@ -6,6 +6,7 @@ import { enrichRatings } from "./imdb/enrichment";
 import { getImdbTopRated } from "./imdb/top-rated";
 import { TMDB_PAGE_LIMIT } from "../catalogLists";
 import type { TmdbParams } from "./cache/keys";
+import { tmdbSort } from "../catalogSort";
 const IMG_BASE = "https://image.tmdb.org/t/p/w500";
 const IMG_BASE_ORIGINAL = "https://image.tmdb.org/t/p/original";
 
@@ -22,7 +23,7 @@ async function getListPage(path: string, page: number, type?: "movie" | "tv", pa
 }
 
 export async function discoverCatalog(category: string, type: "movie" | "tv", query: Record<string, string | string[]>) {
-  const params: TmdbParams = { include_adult: false, sort_by: query.sort === "rating" ? "vote_average.desc" : query.sort === "recent" ? (type === "movie" ? "primary_release_date.desc" : "first_air_date.desc") : "popularity.desc" };
+  const params: TmdbParams = { include_adult: false, sort_by: tmdbSort(type,query.sort) };
   if (query.sort === "rating") params["vote_count.gte"] = 50;
   if (query.year) params[type === "movie" ? "primary_release_year" : "first_air_date_year"] = Number(query.year);
   if (query.genre) params.with_genres = String(query.genre);
@@ -30,7 +31,7 @@ export async function discoverCatalog(category: string, type: "movie" | "tv", qu
   if (query.country) params.with_origin_country = String(query.country);
   if (query.rating) params["vote_average.gte"] = Number(query.rating);
   if (category === "anime" || category === "airing") {
-    params.with_genres = query.genre && query.genre !== "16" ? `16,${query.genre}` : "16";
+    params.with_genres = query.genre && String(query.genre) !== "16" ? `16,${query.genre}` : "16";
     params.with_original_language = "ja";
     params.with_origin_country = "JP";
     if (category === "airing") {
@@ -41,7 +42,7 @@ export async function discoverCatalog(category: string, type: "movie" | "tv", qu
   }
   if (category === "kdrama" || category === "asian") {
     params.with_origin_country = category === "kdrama" ? "KR" : query.country ? String(query.country) : "KR|JP|CN|TW|HK|TH|PH";
-    params.with_genres = query.genre && query.genre !== "18" ? `18,${query.genre}` : "18";
+    params.with_genres = query.genre && String(query.genre) !== "18" ? `18,${query.genre}` : "18";
   }
   if (category === "recent" && !query.year) {
     const now = new Date();

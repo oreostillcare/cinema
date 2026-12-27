@@ -2,7 +2,7 @@
 
 Cinema is a private, self-hosted entertainment library built on [xalonious/streaming-app](https://github.com/xalonious/streaming-app), copyright (c) 2026 xalonious, licensed under the MIT License. Discover movies, TV series, anime and Asian dramas with a cinematic, responsive interface. Watch through authorized external sources directly in your browser.
 
-The application runs as one Next.js 16.4.5 / React 19 Node.js process. Its metadata cache, administrator accounts, sessions and provider settings use a persistent SQLite database. Guest watchlists, favorites, viewing history, progress and preferences use bounded browser-local storage. Existing account data is preserved in the database. Poppins is bundled locally. HLS.js is loaded only for supported HLS playback.
+The application runs as one Next.js 16.4.5 / React 19 Node.js process. Its metadata cache, administrator accounts, sessions and provider settings use a persistent SQLite database. The shared profile roster uses the existing SQLite database; watchlists, favorites, viewing history, progress and preferences are stored separately per profile in bounded browser-local storage. Existing account data is preserved in the database. Poppins is bundled locally. HLS.js is loaded only for supported HLS playback.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Open `.env.local` in your editor. Supply your TMDB key and choose a unique admin
 npm.cmd run dev
 ```
 
-Visit http://localhost:3000 to watch as a guest. For source management, use Settings → Admin sign in with the administrator credentials from the environment file. The first successful administrator sign-in initializes the SQLite account using a salted scrypt password hash. After that, the database owns the credential. Removing the bootstrap password from the environment after initial sign-in is appropriate.
+Visit http://localhost:3000 and choose a profile. For profile and source management, use Administrator sign in at the bottom of the profile launcher with the administrator credentials from the environment file. The first successful administrator sign-in initializes the SQLite account using a salted scrypt password hash. After that, the database owns the credential. Removing the bootstrap password from the environment after initial sign-in is appropriate.
 
 On Linux, use `npm` instead of `npm.cmd` and copy `.env.example` to `.env.local` if the local file does not already exist.
 
@@ -48,15 +48,15 @@ Open http://localhost:3010. Metadata is unavailable until a valid TMDB key is co
 | DATABASE_PATH | Persistent SQLite path (default ./data/streaming.db). Compose overrides it with /app/data/streaming.db. |
 | IMDB_AUTO_REFRESH | Opt in to the official IMDb noncommercial dataset download and background refresh with true. Default false. |
 
-Guest viewing is available to any device that can reach Cinema. Keep it on a trusted LAN or restricted private tailnet, not a public endpoint. Watchlists, favorites, history, progress and preferences are device-local, not synchronized. Administrator login is available only when needed for source management. Legacy account data remains in SQLite and protected by the existing authentication APIs.
+Guest viewing is available to any device that can reach Cinema. Keep it on a trusted LAN or restricted private tailnet, not a public endpoint. Profiles can be created, renamed or archived by an administrator via the landing page. Profile names and avatars are shared across devices, but watchlists, favorites, history, progress and preferences are per-profile and browser-local, not synchronized. The original Home profile retains existing device activity. Profiles are for convenience, not access control: any guest who can reach Cinema can select any active profile. Provider configuration and defaults are shared; a manual source change only affects the current playback. Administrator login is available only when needed for profile or source management. Legacy account data remains in SQLite and protected by the existing authentication APIs.
 
 The production configuration binds Cinema to the Ubuntu host’s loopback interface. Tailscale Serve provides the private HTTPS URL used by browsers, including features that require a secure context.
 
 ## Discovery and metadata
 
-Cinema uses the [TMDB API](https://developer.themoviedb.org/docs/getting-started), private server-side API credentials, and a bounded SQLite response cache. Movies and series include artwork, detailed title pages, cast, recommendations, official trailers, ratings, season and episode browsing. Catalog discovery supports genre, release year, language, origin country, rating and popularity filters. Korean and Asian drama catalogs use TMDB's origin country and genre metadata. Anime catalogs use Japanese-origin animation metadata, with airing dates used for the currently airing collection.
+Cinema uses the [TMDB API](https://developer.themoviedb.org/docs/getting-started), private server-side API credentials, and a bounded SQLite response cache. Movies and series include artwork, detailed title pages, cast, recommendations, official trailers, ratings, season and episode browsing. Catalog discovery supports genre, release year, language, origin country, rating and popularity filters. Korean and Asian drama catalogs use TMDB's origin country and genre metadata. Anime catalogs use Japanese-origin animation metadata. Homepage and discovery filters support genre and sorting by popularity, rating, newest, oldest, alphabetical order and vote count.
 
-AniList provides a supplementary airing schedule from its GraphQL API. Schedule data is cached in memory for five minutes, with request coalescing and retry backoff. Each schedule link goes to the original AniList entry; an AniList ID is never passed as a TMDB ID. The TMDB anime catalog uses the normal title and episode routes, preserving TMDB's distinct movie and TV identities.
+Currently Airing Anime uses AniList airingSchedules for the previous 48 hours and next seven days, with up to 200 results, sorted by actual airing time. The in-memory schedule cache lasts ten minutes, manual refresh is throttled to two minutes, requests are coalesced, and stale results are labeled on upstream failure. A schedule card opens a Cinema title search instead of treating an AniList ID as a TMDB ID. The TMDB anime catalog uses the normal title and episode routes, preserving TMDB's distinct movie and TV identities.
 
 TMDB cache retention respects returned cache directives. Only metadata JSON is cached. Posters and backdrops are loaded directly from the artwork CDN at appropriate resolutions. Automatic IMDb dataset updates are optional to limit resource use on low-memory systems. For individual personal, noncommercial use, see the [IMDb dataset terms](https://developer.imdb.com/non-commercial-datasets/). Start a dataset import manually with `npm run imdb:import` when needed. The worker runs out of process, retaining existing ratings on failure. TMDB ratings are available independently.
 
@@ -230,6 +230,8 @@ docker compose ps cinema
 Container and homelab memory measurements require testing on that machine. Video bandwidth travels directly from the selected source to the browser.
 
 ## Verification
+
+Run `node scripts/test-profiles-airing.mjs` on Node 24 for focused profile storage, additive SQLite roster, schedule-pagination/cache and sort tests. These mock AniList and do not verify live episode availability. The older account-centric browser integration tests need adaptation to the guest/profile launcher; full production build and live iPhone behavior require verification.
 
 ```bash
 npm run lint

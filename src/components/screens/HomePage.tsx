@@ -10,6 +10,8 @@ import { Navbar } from "../layout/Navbar";
 import { HeroSection } from "../layout/HeroSection";
 import { PosterCarousel } from "../rows/PosterCarousel";
 import { WatchlistRow } from "../rows/WatchlistRow";
+import { AnimeSchedule } from "../rows/AnimeSchedule";
+import { BrowseFilters } from "../rows/BrowseFilters";
 import { ContinueWatching } from "../rows/ContinueWatching";
 import { Attribution } from "../layout/Attribution";
 import { playerHref } from "../../lib/playerNavigation";
@@ -23,7 +25,6 @@ const rows = [
   { key: "trendingSeries", title: "Trending TV Series", href: "/browse/trending/tv" },
   { key: "recent", title: "Recently Released", href: "/discover/recent" },
   { key: "anime", title: "Popular Anime", href: "/discover/anime" },
-  { key: "airing", title: "Currently Airing Anime", href: "/discover/airing" },
   { key: "korean", title: "Korean Dramas", href: "/discover/kdrama" },
   { key: "asian", title: "Asian Dramas", href: "/discover/asian" },
   { key: "topRated", title: "Top Rated", href: "/browse/top-rated/movie" },
@@ -82,8 +83,10 @@ export default function HomePage() {
         <div className="mt-6 h-12 max-w-sm rounded-lg bg-white/10 motion-safe:animate-pulse" role="status" aria-label="Loading featured content" />}
       </section>}
     <div className="mx-auto max-w-[1920px]">
+      <BrowseFilters />
       <ContinueWatching />
       <WatchlistRow onOpen={open} />
+      <AnimeSchedule />
       <PosterCarousel title="Recommended for You" items={recommended} onOpen={open} positionKey="home:recommended" />
       {rows.map(row => <PosterCarousel key={row.key} title={row.title} items={(collections[row.key] ?? []).slice(0, 16)} loading={!feed && !failed} onOpen={open} positionKey={`home:${row.key}`} rightContent={<Link href={row.href} className="text-xs font-medium text-zinc-400 hover:text-violet-300">See all ›</Link>} />)}
       <div className="px-[var(--browse-gutter)] py-5"><Link href="/browse/genre/movie" className="cinema-secondary">Browse by Genre</Link></div>
