@@ -3,7 +3,7 @@ import type { AnimeEpisodeMapping, AnimeIdentity, AnimeSource, AnimeSourceResult
 import { resolveAnimeTemplate } from "../../providers/anime";
 import type { Provider } from "../../providers/types";
 import { hasDedicatedAnime, resolveTemplate } from "../../providers/templates";
-import { providers } from "./service";
+import { providers, publicProvider } from "./service";
 import { animeMappingsFor } from "./animeMappings";
 import { confirmedAnimeMapping, type ConfirmedAnimeMapping } from "./animeAutoMapping";
 import { isApprovedProvider, isCinemaHost } from "./allowlist";
@@ -95,7 +95,7 @@ export async function animeSources(request: Request, identity: AnimeIdentity): P
     const unavailable = (unavailableReason: string): AnimeSource => ({ provider: { id: provider.id, name: provider.name }, variants: [], unavailableReason });
     const reason = blocked(provider);
     if (reason) return unavailable(reason);
-    try { return { provider: { ...provider, iframeDocumentation: null }, variants: sourceFor(provider, identity, current.title, current.episodes.get(provider.id), automatic?.mapping, automatic?.reason) }; }
+    try { return { provider: publicProvider(provider), variants: sourceFor(provider, identity, current.title, current.episodes.get(provider.id), automatic?.mapping, automatic?.reason) }; }
     catch (error) { return unavailable((error as Error).message); }
   });
   return { sources, review: automatic?.review };
