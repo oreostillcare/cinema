@@ -1,9 +1,9 @@
-import { enabledProviders, providers } from "@/lib/server/providers/service";
+import { enabledProviders, providers, publicProvider } from "@/lib/server/providers/service";
 import { providerHandler, readBody } from "@/lib/server/providers/http";
 import ServiceError from "@/lib/server/ServiceError";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const GET = providerHandler(request => ({ providers: enabledProviders(request).map(provider => ({ ...provider, iframeDocumentation: null })) }));
+export const GET = providerHandler(request => ({ providers: enabledProviders(request).map(publicProvider) }));
 export const POST = providerHandler(async request => providers(request).save(await readBody(request)), true, 201);
 export const PATCH = providerHandler(async request => {
   const body = await readBody(request);
