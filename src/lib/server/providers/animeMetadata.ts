@@ -81,8 +81,9 @@ export async function animeMetadata(identity: AnimeIdentity): Promise<AnimeMetad
   const summary = seasons.find(item => item.season_number === identity.season);
   const episodes = (season?.episodes ?? []).filter(episode => Number.isSafeInteger(episode.episode_number) && episode.episode_number > 0 &&
     (episode.season_number === undefined || episode.season_number === identity.season)).sort((a, b) => a.episode_number - b.episode_number);
-  const firstDate = episodes.find(entry => entry.episode_number === 1)?.air_date ?? season?.air_date ?? summary?.air_date;
-  const seriesDate = seasons.find(entry => entry.season_number === 1)?.air_date ?? title.first_air_date;
+  // Older TMDB entries sometimes contain an empty or partial episode date.
+  const seriesDate = [title.first_air_date, seasons.find(entry => entry.season_number === 1)?.air_date].find(value => !!releaseDate(value));
+  const firstDate = [episodes.find(entry => entry.episode_number === 1)?.air_date, season?.air_date, summary?.air_date, identity.season === 1 ? seriesDate : undefined].find(value => !!releaseDate(value));
   const seasonCount = Number.isSafeInteger(summary?.episode_count) && summary!.episode_count! > 0 ? summary!.episode_count! : null;
   const lastEpisode = Math.max(seasonCount ?? 0, episodes.at(-1)?.episode_number ?? 0);
   if (!lastEpisode) throw new Error("TMDB has no episode list for this season.");
