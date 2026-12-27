@@ -6,6 +6,7 @@ import ServiceError from "./ServiceError";
 
 export const SESSION_COOKIE = "cinema_session";
 const SESSION_AGE = 7 * 24 * 60 * 60;
+const REMEMBERED_SESSION_AGE = 30 * 24 * 60 * 60;
 const USERNAME = /^[a-zA-Z0-9_.-]{3,32}$/;
 export type User = { id: string; username: string; role: "admin" | "viewer" };
 
@@ -85,7 +86,7 @@ async function bootstrapAdmin(username: string, password: string) {
   }, "IMMEDIATE");
 }
 
-export async function login(username: string, password: string) {
+export async function login(username: string, password: string, rememberMe = false) {
   await bootstrapAdmin(username, password);
   const db = getDatabase();
   const record = db.prepare("SELECT id,username,role,password_hash FROM users WHERE username=?").get(username) as (User & { password_hash: string }) | undefined;
@@ -93,9 +94,10 @@ export async function login(username: string, password: string) {
   const valid = await verifyPassword(password, record?.password_hash ?? `${"0".repeat(32)}:${"0".repeat(128)}`);
   if (!record || !valid) throw ServiceError.unauthorized("Invalid username or password.");
   const token = randomBytes(32).toString("hex");
+  const maxAge = rememberMe ? REMEMBERED_SESSION_AGE : SESSION_AGE;
   db.prepare("DELETE FROM sessions WHERE expires_at<=?").run(Date.now());
-  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(digest(token), record.id, Date.now() + SESSION_AGE * 1000);
-  return { token, user: { id: record.id, username: record.username, role: record.role } };
+  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(digest(token), record.id, Date.now() + maxAge * 1000);
+  return { token, maxAge, user: { id: record.id, username: record.username, role: record.role } };
 }
 
 export function invalidateSession(request: Request) {
@@ -103,7 +105,7 @@ export function invalidateSession(request: Request) {
   if (token) getDatabase().prepare("DELETE FROM sessions WHERE token_hash=?").run(digest(token));
 }
 
-export function sessionCookie(token: string, request: Request) {
+export function sessionCookie(token: string, request: Request, maxAge = SESSION_AGE) {
   const secure = process.env.CINEMA_SECURE_COOKIES === "true" || new URL(request.url).protocol === "https:";
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? SESSION_AGE : 0}${secure ? "; Secure" : ""}`;
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? maxAge : 0}${secure ? "; Secure" : ""}`;
 }
