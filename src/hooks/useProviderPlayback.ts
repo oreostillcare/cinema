@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listProviders, providerRequest } from "../api/providers";
 import type { AnimeAudio, MediaType, Provider } from "../lib/providers/types";
 import type { AnimeSourceResult } from "../lib/providers/anime";
+import { localPreferences, saveLocalPreferences } from "../lib/browserActivity";
 import { compatibleProviders, resolveTemplate, selectProvider } from "../lib/providers/templates";
 
 type Preferences = {
@@ -41,7 +42,7 @@ export function useProviderPlayback(type: MediaType, tmdbId: number, season: num
         fetch("/api/auth", { signal: current.signal }).then(r => r.json()),
       ]);
       if (current.signal.aborted) return;
-      setData({ key, ...catalog, preferences: account.preferences ?? {}, admin: account.user?.role === "admin" });
+      setData({ key, ...catalog, preferences: localPreferences(), admin: account.user?.role === "admin" });
       setFailure(null);
     } catch (error) {
       if (!current.signal.aborted) setFailure({ key, message: (error as Error).message });
@@ -75,11 +76,11 @@ export function useProviderPlayback(type: MediaType, tmdbId: number, season: num
     const provider = eligible.find(entry => entry.id === id);
     if (!provider) return;
     setSelection({ key, id: provider.id });
-    void fetch("/api/auth", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [preferenceKey]: provider.id }) }).catch(() => {});
+    saveLocalPreferences({ [preferenceKey]: provider.id });
   }
 
   function selectAnimeAudio(audio: AnimeAudio) {
-    if (selected && variants.some(variant => variant.audio === audio)) setSelection({ key, id: selected.id, audio });
+    if (selected && variants.some(variant => variant.audio === audio)) { setSelection({ key, id: selected.id, audio }); saveLocalPreferences({audioPreference: audio}); }
   }
 
   let url: string | null = selectedVariant?.url ?? null;

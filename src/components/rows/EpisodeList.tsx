@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCrossSeasonEpisodeSearch } from "../../hooks/useCrossSeasonEpisodeSearch";
 import { useSeasonEpisodes } from "../../hooks/useSeasonEpisodes";
 import type { TmdbTvSeasonSummary } from "../../hooks/useTitleDetails";
+import { localProgress, subscribeActivity } from "../../lib/browserActivity";
 import { playerHref } from "../../lib/playerNavigation";
 import { PlayIcon, SearchIcon } from "../ui/Icons";
 import { SeasonDropdown } from "../ui/SeasonDropdown";
@@ -24,9 +25,8 @@ export function EpisodeList({ tmdbId, seasons, initialSeason, posterUrl }: {
   const [episodeFilter, setEpisodeFilter] = useState("");
   const [watched, setWatched] = useState<Set<string>>(new Set());
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/progress", { signal: controller.signal }).then(r => r.json()).then(data => setWatched(new Set((data.results ?? []).filter((p: {type: string; id: number; watched: number}) => p.type === "tv" && p.id === tmdbId && p.watched).map((p: {season: number; episode: number}) => `${p.season}:${p.episode}`)))).catch(() => {});
-    return () => controller.abort();
+    const refresh = () => setWatched(new Set(localProgress().filter(p=>p.type==="tv" && p.id===tmdbId && p.watched).map(p=>`${p.season}:${p.episode}`)));
+    refresh(); return subscribeActivity(refresh);
   }, [tmdbId]);
   const listRef = useRef<HTMLDivElement>(null);
   const selectedEpisodeRef = useRef<HTMLAnchorElement>(null);

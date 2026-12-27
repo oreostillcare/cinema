@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { SearchResult } from "../../api/tmdb";
+import { recommendationsTmdb, type SearchResult } from "../../api/tmdb";
+import { localLibrary } from "../../lib/browserActivity";
 import { Navbar } from "../layout/Navbar";
 import { HeroSection } from "../layout/HeroSection";
 import { PosterCarousel } from "../rows/PosterCarousel";
 import { WatchlistRow } from "../rows/WatchlistRow";
-import { RecentlyPlayedRow } from "../rows/RecentlyPlayedRow";
 import { ContinueWatching } from "../rows/ContinueWatching";
 import { Attribution } from "../layout/Attribution";
 import { playerHref } from "../../lib/playerNavigation";
@@ -35,6 +35,14 @@ export default function HomePage() {
   const router = useRouter();
   const pageRef = useBrowseScroll();
   const [feed, setFeed] = useState<Feed | null>(homeCache);
+  const [recommended,setRecommended] = useState<SearchResult[]>([]);
+  useEffect(()=>{
+    const seed=localLibrary("history")[0];
+    if (!seed) return;
+    let active=true;
+    recommendationsTmdb(seed.type,seed.id).then(data=>{if(active)setRecommended(data.results.slice(0,16));}).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
   const [failed, setFailed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -76,9 +84,8 @@ export default function HomePage() {
     <div className="mx-auto max-w-[1920px]">
       <ContinueWatching />
       <WatchlistRow onOpen={open} />
-      <PosterCarousel title="Recommended for You" items={collections.recommended ?? []} onOpen={open} positionKey="home:recommended" />
+      <PosterCarousel title="Recommended for You" items={recommended} onOpen={open} positionKey="home:recommended" />
       {rows.map(row => <PosterCarousel key={row.key} title={row.title} items={(collections[row.key] ?? []).slice(0, 16)} loading={!feed && !failed} onOpen={open} positionKey={`home:${row.key}`} rightContent={<Link href={row.href} className="text-xs font-medium text-zinc-400 hover:text-violet-300">See all ›</Link>} />)}
-      <RecentlyPlayedRow onOpen={open} />
       <div className="px-[var(--browse-gutter)] py-5"><Link href="/browse/genre/movie" className="cinema-secondary">Browse by Genre</Link></div>
       <Attribution />
     </div>

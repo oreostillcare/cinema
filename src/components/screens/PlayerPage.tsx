@@ -13,6 +13,7 @@ import { useSeasonEpisodes } from "../../hooks/useSeasonEpisodes";
 import type { TmdbTvSeasonSummary } from "../../hooks/useTitleDetails";
 import { getTvSeason } from "../../api/details";
 import type { AnimeAudio, IframePlaybackSettings, MediaType } from "../../lib/providers/types";
+import { localTitle, rememberPlayback } from "../../lib/browserActivity";
 import { authorizedDownloadHref } from "../../lib/providers/templates";
 import { iframeReferrerPolicy, iframeSandbox } from "../../lib/providers/iframe";
 import { ProviderFrame, providerFrameError } from "../ui/ProviderFrame";
@@ -131,7 +132,8 @@ function PlayerViewport({ children }: { children: ReactNode }) {
   </div>;
 }
 
-function EmbedPlayer({ url, title, settings }: { url: string; title: string; settings: IframePlaybackSettings }) {
+function EmbedPlayer({ url, title, settings, onOpened }: { url: string; title: string; settings: IframePlaybackSettings; onOpened: () => void }) {
+  const recorded = useRef(false);
   const [loaded, setLoaded] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -140,7 +142,7 @@ function EmbedPlayer({ url, title, settings }: { url: string; title: string; set
     return () => clearTimeout(timer);
   }, [loaded, attempt]);
   return <div className="relative min-h-0 flex-1 rounded-xl overflow-hidden bg-black">
-    <ProviderFrame key={attempt} title={title} url={url} settings={settings} onLoad={() => { setLoaded(true); setTimedOut(false); }} />
+    <ProviderFrame key={attempt} title={title} url={url} settings={settings} onLoad={() => { setLoaded(true); setTimedOut(false); if (!recorded.current) { recorded.current = true; onOpened(); } }} />
     {!loaded && !providerFrameError(url) && <div className="absolute inset-0 grid place-content-center bg-black/90 p-6 text-center" role="status">{timedOut ? <><p>Source did not respond in time.</p><button className="cinema-secondary mt-4" onClick={() => { setLoaded(false); setTimedOut(false); setAttempt(value => value + 1); }}>Retry Source</button></> : <p className="text-zinc-400">Loading external player…</p>}</div>}
   </div>;
 }
@@ -214,6 +216,7 @@ export default function PlayerPage({ type: playbackType, id, season, episode }: 
   const router = useRouter();
   const details = useTitleDetails(id, playbackType);
   const isAnime = !!(details.data && !details.isError && "genres" in details.data && details.data.genres?.some(g => g.id === 16) && "original_language" in details.data && details.data.original_language === "ja");
+  const historyTitle = localTitle(playbackType, id, details.data && !details.isError && !("__error" in details.data) ? details.data : null);
   const playback = useProviderPlayback(playbackType, id, season, episode, isAnime, !!details.data);
   const matchReview = playback.animeReview && <AnimeMatchReviewPanel review={playback.animeReview} identity={{ type: playbackType, tmdbId: id, season, episode }} admin={playback.admin} onConfirmed={playback.refresh} />;
   const preferredAudio = playback.preferences.audioPreference;
@@ -278,7 +281,7 @@ export default function PlayerPage({ type: playbackType, id, season, episode }: 
       {audioUnavailable && <span role="status">{preferredAudio === "dub" ? "Dubbed" : "Subbed"} version unavailable from this source.</span>}
     </div>}
     {playback.loading || details.loading ? <div className="grid min-h-64 shrink-0 place-items-center text-zinc-400" role="status">Loading player…</div> : playback.error ? <div className="grid min-h-64 shrink-0 place-content-center gap-4 p-5 text-center"><p role="alert">{playback.error}</p><button className="cinema-secondary" onClick={() => void playback.refresh()}>Retry Sources</button></div> : playback.url && playback.selected ? (
-      <PlayerViewport>{playback.selected.playbackMode === "embed" ? <EmbedPlayer key={`${playerKey}:${iframeSandbox(playback.selected)}:${iframeReferrerPolicy(playback.selected)}:${reload}`} title={details.title || "External player"} url={playback.url} settings={playback.selected} /> : <DirectPlayer key={playerKey} url={playback.url} provider={playback.selected} type={playbackType} season={season} episode={episode} id={id} preferences={{ ...playback.preferences, audioPreference: selectedAudio === "sub" || selectedAudio === "dub" ? selectedAudio : preferredAudio }} subtitleUrls={playback.animeSubtitleUrls} hasNext={!!neighbors.next} next={() => { if (neighbors.next) router.replace(neighbors.next); }} />}</PlayerViewport>
+      <PlayerViewport>{playback.selected.playbackMode === "embed" ? <EmbedPlayer key={`${playerKey}:${iframeSandbox(playback.selected)}:${iframeReferrerPolicy(playback.selected)}:${reload}`} title={details.title || "External player"} url={playback.url} settings={playback.selected} onOpened={() => rememberPlayback(historyTitle, season, episode, "embed")} /> : <DirectPlayer key={playerKey} historyTitle={historyTitle} url={playback.url} provider={playback.selected} type={playbackType} season={season} episode={episode} id={id} preferences={{ ...playback.preferences, audioPreference: selectedAudio === "sub" || selectedAudio === "dub" ? selectedAudio : preferredAudio }} subtitleUrls={playback.animeSubtitleUrls} hasNext={!!neighbors.next} next={() => { if (neighbors.next) router.replace(neighbors.next); }} />}</PlayerViewport>
     ) : <div className={`grid min-h-64 shrink-0 ${matchReview ? "content-start" : "content-center"} justify-items-center gap-4 px-2 py-6 text-center sm:px-6`}>
       <h2 className="text-2xl font-semibold">{isAnime ? "Anime Source Resolution Failed" : "No Authorized Source Available"}</h2>
       <p className="max-w-md text-sm text-zinc-400">{playback.emptyReason ?? (isAnime ? `No playable source was resolved for ${validEpisode ? `season ${season}, episode ${episode}` : "this film"}.` : details.isError ? "TMDB could not load the title and no compatible source is available." : "Ask your administrator to configure an enabled provider supporting this title.")}</p>

@@ -93,6 +93,15 @@ export function rankCandidates(media: AniListMedia[], identity: AnimeIdentity, m
       if (contiguous >= anchor.firstTmdbEpisode) range = { firstTmdbEpisode: anchor.firstTmdbEpisode, lastTmdbEpisode: contiguous, firstProviderEpisode: anchor.firstProviderEpisode };
     }
 
+    // For an ongoing title with no total, a verified exact premiere can
+    // establish the first mapped episode without guessing the rest.
+    if (anchor && identity.type === "tv" && !range && airing && episodeLimit === null &&
+        (exact || normalized) && anchor.firstProviderEpisode === 1 &&
+        identity.episode === anchor.firstTmdbEpisode &&
+        metadata.episodes.some(item=>item.episode_number===anchor.firstTmdbEpisode && dateDistance(start,item.air_date)<=2)) {
+      range = {firstTmdbEpisode:anchor.firstTmdbEpisode,lastTmdbEpisode:anchor.firstTmdbEpisode,firstProviderEpisode:1};
+    }
+
     const evidence = [exact ? "Matching title or alias" : normalized ? (yearNamed ? "Matching title and release-year suffix" : "Matching title with season or part suffix") : "Related title"];
     const closeDate = dateDistance(start, metadata.date);
     let score = exact ? 50 : normalized ? 44 : 20;

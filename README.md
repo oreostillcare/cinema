@@ -2,7 +2,7 @@
 
 Cinema is a private, self-hosted entertainment library built on [xalonious/streaming-app](https://github.com/xalonious/streaming-app), copyright (c) 2026 xalonious, licensed under the MIT License. Discover movies, TV series, anime and Asian dramas with a cinematic, responsive interface. Watch through authorized external sources directly in your browser.
 
-The application runs as one Next.js 16.4.5 / React 19 Node.js process. Its metadata cache, accounts, sessions, provider settings, personal libraries and playback progress use a persistent SQLite database. Poppins is bundled locally. HLS.js is loaded only for supported HLS playback.
+The application runs as one Next.js 16.4.5 / React 19 Node.js process. Its metadata cache, administrator accounts, sessions and provider settings use a persistent SQLite database. Guest watchlists, favorites, viewing history, progress and preferences use bounded browser-local storage. Existing account data is preserved in the database. Poppins is bundled locally. HLS.js is loaded only for supported HLS playback.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Open `.env.local` in your editor. Supply your TMDB key and choose a unique admin
 npm.cmd run dev
 ```
 
-Visit http://localhost:3000. Sign in with the administrator credentials from the environment file. The first successful administrator sign-in initializes the SQLite account using a salted scrypt password hash. After that, the database owns the credential. Removing the bootstrap password from the environment after initial sign-in is appropriate.
+Visit http://localhost:3000 to watch as a guest. For source management, use Settings → Admin sign in with the administrator credentials from the environment file. The first successful administrator sign-in initializes the SQLite account using a salted scrypt password hash. After that, the database owns the credential. Removing the bootstrap password from the environment after initial sign-in is appropriate.
 
 On Linux, use `npm` instead of `npm.cmd` and copy `.env.example` to `.env.local` if the local file does not already exist.
 
@@ -48,7 +48,7 @@ Open http://localhost:3010. Metadata is unavailable until a valid TMDB key is co
 | DATABASE_PATH | Persistent SQLite path (default ./data/streaming.db). Compose overrides it with /app/data/streaming.db. |
 | IMDB_AUTO_REFRESH | Opt in to the official IMDb noncommercial dataset download and background refresh with true. Default false. |
 
-Use Settings to create viewer accounts, manage permitted providers as an administrator, save playback preferences and sign out. Each account has a separate watchlist, favorites, history, recently viewed titles, preferences and playback progress. Sessions expire after seven days. Authentication and mutation routes are server-validated. Provider management is restricted to administrator accounts.
+Guest viewing is available to any device that can reach Cinema. Keep it on a trusted LAN or restricted private tailnet, not a public endpoint. Watchlists, favorites, history, progress and preferences are device-local, not synchronized. Administrator login is available only when needed for source management. Legacy account data remains in SQLite and protected by the existing authentication APIs.
 
 The production configuration binds Cinema to the Ubuntu host’s loopback interface. Tailscale Serve provides the private HTTPS URL used by browsers, including features that require a secure context.
 
@@ -124,6 +124,10 @@ Set **Preferred anime source**, **Anime audio** and subtitle preferences in **Se
 Direct video uses HTML5 controls, plays inline on supported mobile browsers, and starts only after user interaction. HLS uses native playback where supported and loads HLS.js otherwise. Quality and track selections are shown only when the manifest exposes options.
 
 For keyboard navigation, focus the native video controls. F toggles fullscreen when supported, M toggles mute, and browser-native media shortcuts remain available.
+
+### Guest history and lightweight previews
+
+Continue Watching and Recently Watched use device-local state. Direct video records progress and completion from browser playback. Cross-origin embedded sources record only that an episode was opened; exact timestamps cannot be observed and completion can be confirmed in the history row. Clearing browser data removes local activity. Featured previews use official embeddable trailers where available, muted for a short duration, one at a time, only while visible, with posters as fallback. The preference can be disabled in Settings; reduced motion and data-saving connections skip automatic previews. No media is stored or proxied by Cinema.
 
 ### Browser-direct downloads
 

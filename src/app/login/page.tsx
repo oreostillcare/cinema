@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Brand } from "@/components/layout/Brand";
 
 export default function LoginPage() {
@@ -15,7 +16,7 @@ export default function LoginPage() {
     fetch("/api/auth", { cache: "no-store", credentials: "same-origin", signal: controller.signal })
       .then(response => {
         if (controller.signal.aborted) return;
-        if (response.ok) window.location.replace("/");
+        if (response.ok) window.location.replace("/settings");
         else setChecking(false);
       })
       .catch(() => { if (!controller.signal.aborted) setChecking(false); })
@@ -33,14 +34,15 @@ export default function LoginPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       try { localStorage.removeItem("xalonstream:recentQueries"); } catch { /* Browser storage is optional. */ }
-      window.location.replace("/");
+      window.location.replace("/settings");
     } catch (error) { setError((error as Error).message); setBusy(false); }
   }
   return <main className="login-screen">
     <div className="login-card">
       <Brand />
-      <h1>Welcome to Cinema</h1>
-      <p className="text-zinc-400 text-sm">Sign in to your private entertainment library.</p>
+      <h1>Administrator sign in</h1>
+      <p className="text-zinc-400 text-sm">Only needed to manage Cinema sources. Anyone on the permitted network can browse as a guest.</p>
+      <Link href="/" className="mt-3 inline-block text-sm text-violet-300">Continue as guest</Link>
       <form method="post" onSubmit={submit} className="mt-8 grid gap-5">
         <label className="grid gap-2 text-sm">Username<input name="username" autoComplete="username" spellCheck={false} required maxLength={32} className="cinema-input" /></label>
         <label className="grid gap-2 text-sm">Password<input type="password" name="password" autoComplete="current-password" required maxLength={128} className="cinema-input" /></label>
