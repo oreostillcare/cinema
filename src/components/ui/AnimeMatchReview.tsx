@@ -34,9 +34,10 @@ function ConfirmCandidate({ candidate, identity, lastEpisode, absoluteStart, onC
   }
 
   return <form className="mt-3 space-y-3" onSubmit={confirm}>
+    {identity.type === "tv" && !range && <p className="text-xs text-zinc-400">Episode numbering is unverified. Confirm the current episode only, or enter a verified range if the releases match.</p>}
     {identity.type === "tv" && <fieldset className="grid gap-2 sm:grid-cols-3" disabled={busy}>
-      <label className="text-xs">First TMDB episode<input className="cinema-input mt-1" inputMode="numeric" type="number" name="firstTmdbEpisode" min={1} max={identity.episode} defaultValue={range?.firstTmdbEpisode} required /></label>
-      <label className="text-xs">Last TMDB episode<input className="cinema-input mt-1" inputMode="numeric" type="number" name="lastTmdbEpisode" min={identity.episode} max={lastEpisode} defaultValue={range?.lastTmdbEpisode} required /></label>
+      <label className="text-xs">First TMDB episode<input className="cinema-input mt-1" inputMode="numeric" type="number" name="firstTmdbEpisode" min={1} max={identity.episode} defaultValue={range?.firstTmdbEpisode ?? identity.episode} required /></label>
+      <label className="text-xs">Last TMDB episode<input className="cinema-input mt-1" inputMode="numeric" type="number" name="lastTmdbEpisode" min={identity.episode} max={lastEpisode} defaultValue={range?.lastTmdbEpisode ?? identity.episode} required /></label>
       <label className="text-xs">First AniList episode<input className="cinema-input mt-1" inputMode="numeric" type="number" name="firstProviderEpisode" min={1} max={candidate.episodeCount ?? undefined} defaultValue={range?.firstProviderEpisode} required /></label>
       <label className="text-xs sm:col-span-3">Absolute episode at TMDB season start <span className="text-zinc-500">(optional)</span><input className="cinema-input mt-1 w-36" inputMode="numeric" type="number" name="absoluteStart" min={1} defaultValue={absoluteStart ?? undefined} /></label>
     </fieldset>}
@@ -55,6 +56,7 @@ export function AnimeMatchReviewPanel({ review, identity, admin, onConfirmed }: 
   return <section className="w-full max-w-2xl space-y-2 rounded-xl border border-white/10 p-3 text-left text-sm" aria-label="AniList candidates">
     <h3 className="font-semibold">AniList candidates</h3>
     <p className="text-xs text-zinc-300">{review.reason}</p>
+    <div className="rounded-lg bg-violet-400/10 p-3 text-xs text-zinc-300"><p className="font-medium text-violet-200">Requested TMDB release</p><p>{[review.tmdbTitle, review.tmdbSeriesPremiere && `Series: ${review.tmdbSeriesPremiere}`, review.tmdbPremiere && `Season/release: ${review.tmdbPremiere}`].filter(Boolean).join(" · ") || "Premiere date unavailable"}{identity.type === "tv" && ` · ${review.tmdbLastEpisode} listed episodes`}</p><p className="mt-1 text-zinc-400">Choose the matching release, not just the matching title. Older editions can have different episode numbering.</p></div>
     <ol className="list-decimal space-y-2 pl-5">{review.candidates.map(candidate => <li className="rounded-lg bg-white/5 p-3" key={candidate.anilistId}>
       <a className="font-medium underline" href={`https://anilist.co/anime/${candidate.anilistId}`} target="_blank" rel="noreferrer">{candidate.title}</a>
       <p className="mt-1 text-xs text-zinc-300">{[candidate.format, candidate.premiere, candidate.episodeCount ? `${candidate.episodeCount} episodes` : "Episode total unknown", `AniList ${candidate.anilistId}`, candidate.malId ? `MAL ${candidate.malId}` : null].filter(Boolean).join(" · ")}</p>
