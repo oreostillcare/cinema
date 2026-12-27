@@ -62,3 +62,13 @@ export function selectProvider(providers: Provider[], type: MediaType, preferred
   return compatible.find(p => p.id === preferred) ?? compatible.find(p => p.isDefault) ?? compatible[0] ?? null;
 }
 export const providerStorageKey = (type: MediaType) => `xalonstream:provider:${type}`;
+
+/** Returns the original direct file URL only, never extracts or transforms a stream. */
+export function authorizedDownloadHref(provider: Provider | null | undefined, rawUrl: string | null | undefined): string | null {
+  if (!provider?.enabled || provider.iframeRefusal || provider.playbackMode !== "video" || provider.downloadEnabled !== true || !rawUrl) return null;
+  try {
+    const url = providerUrl(rawUrl);
+    if (url.origin !== providerUrl(provider.baseUrl).origin || !/\.(?:mp4|m4v|webm|mov|ogv)$/i.test(url.pathname)) return null;
+    return url.toString();
+  } catch { return null; }
+}
