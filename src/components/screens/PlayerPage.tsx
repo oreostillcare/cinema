@@ -13,6 +13,7 @@ import { useSeasonEpisodes } from "../../hooks/useSeasonEpisodes";
 import type { TmdbTvSeasonSummary } from "../../hooks/useTitleDetails";
 import { getTvSeason } from "../../api/details";
 import type { AnimeAudio, IframePlaybackSettings, MediaType } from "../../lib/providers/types";
+import { authorizedDownloadHref } from "../../lib/providers/templates";
 import { iframeReferrerPolicy, iframeSandbox } from "../../lib/providers/iframe";
 import { ProviderFrame, providerFrameError } from "../ui/ProviderFrame";
 import { AnimeMatchReviewPanel } from "../ui/AnimeMatchReview";
@@ -217,6 +218,7 @@ export default function PlayerPage({ type: playbackType, id, season, episode }: 
   const matchReview = playback.animeReview && <AnimeMatchReviewPanel review={playback.animeReview} identity={{ type: playbackType, tmdbId: id, season, episode }} admin={playback.admin} onConfirmed={playback.refresh} />;
   const preferredAudio = playback.preferences.audioPreference;
   const selectedAudio = playback.selectedAnimeAudio;
+  const downloadHref = authorizedDownloadHref(playback.selected, playback.url);
   const playerKey = JSON.stringify([playbackType, id, season, episode, playback.selected?.id, playback.url, selectedAudio]);
   const audioUnavailable = (preferredAudio === "sub" || preferredAudio === "dub") && !playback.animeVariants.some(variant => variant.audio === preferredAudio || variant.audio === "original");
   const [neighbors, setNeighbors] = useState<{ previous?: string; next?: string }>({});
@@ -288,8 +290,10 @@ export default function PlayerPage({ type: playbackType, id, season, episode }: 
     <div className="flex shrink-0 flex-col gap-5 pt-3 pb-8">
       <div className="flex flex-wrap items-center gap-2">
         {neighbors.previous && <Link replace className="cinema-secondary" href={neighbors.previous}>Previous Episode</Link>}{neighbors.next && <Link replace className="cinema-secondary" href={neighbors.next}>Next Episode</Link>}
+        {playback.url && playback.selected && (downloadHref ? <a href={downloadHref} download target="_blank" rel="noopener noreferrer" className="cinema-secondary inline-flex items-center gap-2" aria-label="Download authorized video file"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download</a> : <button type="button" disabled className="cinema-secondary inline-flex items-center gap-2 opacity-50" aria-label="Download unavailable">Download</button>)}
         {playback.url && playback.selected?.playbackMode === "embed" && <button className="cinema-secondary sm:ml-auto" onClick={() => setReload(value => value + 1)}>Reload Source</button>}
       </div>
+      {playback.url && playback.selected && <p className="-mt-3 text-xs text-zinc-400">{downloadHref ? "Opens the original authorized video file. Your browser and file server control saving." : "Download unavailable for this source. Only approved direct video files can be saved here."}</p>}
       {validEpisode && <EpisodePicker key={`${id}:${season}:${episode}`} id={id} season={season} episode={episode} seasons={details.seasonOptions} />}
       <Recommendations type={playbackType} id={id} />
     </div>
