@@ -43,6 +43,7 @@ Open http://localhost:3010. Metadata is unavailable until a valid TMDB key is co
 | CINEMA_ADMIN_USER | First administrator username (default admin). |
 | CINEMA_ADMIN_PASSWORD | First administrator password, 12–128 characters. |
 | CINEMA_PROVIDER_DOMAINS | Comma-separated exact HTTPS origins or public domain names confirmed to be authorized. |
+| CINEMA_DOWNLOAD_ORIGINS | Optional comma-separated exact HTTPS origins already in CINEMA_PROVIDER_DOMAINS whose direct video files the administrator is authorized to download. Empty by default. |
 | CINEMA_SECURE_COOKIES | Use true for HTTPS. The production Compose service always sets true. The local example uses false for HTTP development. |
 | DATABASE_PATH | Persistent SQLite path (default ./data/streaming.db). Compose overrides it with /app/data/streaming.db. |
 | IMDB_AUTO_REFRESH | Opt in to the official IMDb noncommercial dataset download and background refresh with true. Default false. |
@@ -123,6 +124,12 @@ Set **Preferred anime source**, **Anime audio** and subtitle preferences in **Se
 Direct video uses HTML5 controls, plays inline on supported mobile browsers, and starts only after user interaction. HLS uses native playback where supported and loads HLS.js otherwise. Quality and track selections are shown only when the manifest exposes options.
 
 For keyboard navigation, focus the native video controls. F toggles fullscreen when supported, M toggles mute, and browser-native media shortcuts remain available.
+
+### Browser-direct downloads
+
+Cinema displays Download for approved direct video files (MP4, M4V, WebM, MOV or OGV). To enable it, verify the source permits downloading, then add its exact origin to both `CINEMA_PROVIDER_DOMAINS` and `CINEMA_DOWNLOAD_ORIGINS` in the server's existing environment file and recreate Cinema. The existing provider must use Direct HTML5 video. Unapproved, embed, HLS and non-file sources show Download unavailable. No extra iframe permissions are granted.
+
+The button links directly to the authorized original URL. The browser or file server controls whether it saves a file or opens it in a separate tab; no video is fetched, stored, proxied or transcoded by Cinema. Do not share content unless you have permission to do so.
 
 ### Subtitles
 
