@@ -35,7 +35,7 @@ export type AnimeMatchCandidate = {
   evidence: string[];
   range: AnimeEpisodeRange | null;
 };
-export type AnimeMatchReview = { reason: string; candidates: AnimeMatchCandidate[]; tmdbLastEpisode: number; absoluteStart: number | null };
+export type AnimeMatchReview = { reason: string; candidates: AnimeMatchCandidate[]; tmdbLastEpisode: number; absoluteStart: number | null; tmdbTitle?: string; tmdbPremiere?: string; tmdbSeriesPremiere?: string };
 export type AnimeSourceResult = { sources: AnimeSource[]; emptyReason?: string; review?: AnimeMatchReview };
 
 export const animeDefaults = {
