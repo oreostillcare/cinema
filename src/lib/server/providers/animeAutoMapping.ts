@@ -117,7 +117,7 @@ export async function confirmedAnimeMapping(identity: AnimeIdentity): Promise<Re
     const candidates = [...ranked].sort((a, b) => Number(coversEpisode(b.range, identity.episode)) - Number(coversEpisode(a.range, identity.episode)) || b.score - a.score)
       .slice(0, 6).map(({ anilistId, malId, title, alternateTitles, format, premiere, episodeCount, evidence, range }) =>
         ({ anilistId, malId, title, alternateTitles, format, premiere, episodeCount, evidence, range }));
-    return { reason, review: candidates.length ? { reason, candidates, tmdbLastEpisode: metadata.lastEpisode, absoluteStart: metadata.absoluteStart } : undefined };
+    return { reason, review: candidates.length ? { reason, candidates, tmdbLastEpisode: metadata.lastEpisode, absoluteStart: metadata.absoluteStart, tmdbTitle: metadata.titles[0], tmdbPremiere: metadata.date, tmdbSeriesPremiere: metadata.seriesDate } : undefined };
   } catch (error) {
     return { reason: error instanceof Error ? error.message : "The metadata match could not be confirmed." };
   }
