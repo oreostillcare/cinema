@@ -29,7 +29,7 @@ export function providerHandler(run: (request: Request) => unknown | Promise<unk
   return async (request: Request) => {
     try {
       if (management) requireManagementAccess(request);
-      else requireUser(request);
+      else if (request.method !== "GET" || !["/api/providers", "/api/providers/anime"].includes(new URL(request.url).pathname)) requireUser(request);
       return Response.json(await run(request), { status, headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       const codes: Record<string, number> = { VALIDATION_FAILED: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, RATE_LIMITED: 429 };

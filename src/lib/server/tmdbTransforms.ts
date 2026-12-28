@@ -36,6 +36,7 @@ export function normalizeSearchResult(r: any) {
     overview: r.overview ?? "",
     vote_average: typeof r.vote_average === "number" ? Math.round(r.vote_average * 10) / 10 : null,
     vote_count: r.vote_count ?? null,
+    popularity: typeof r.popularity === "number" ? r.popularity : 0,
     rating: r.rating,
     genres,
     originalLanguage: r.original_language ?? null,

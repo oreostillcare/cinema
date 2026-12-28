@@ -69,9 +69,13 @@ export async function animeMetadata(identity: AnimeIdentity): Promise<AnimeMetad
   if (!title || !isAnimeMetadata(title)) throw new Error("TMDB does not identify this title as Japanese animation.");
 
   const seasonTitle = season?.name?.trim();
-  const titles = [...new Set([seasonTitle && !/^season\s*\d+$/i.test(seasonTitle) ? seasonTitle : undefined,
-    isMovie ? title.title : title.name, isMovie ? title.original_title : title.original_name, ...await loadAliases(identity)]
-    .filter((value): value is string => typeof value === "string" && !!value.trim()).map(value => value.trim()))].slice(0, 8);
+  const baseTitles = [isMovie ? title.title : title.name, isMovie ? title.original_title : title.original_name, ...await loadAliases(identity)]
+    .filter((value): value is string => typeof value === "string" && !!value.trim()).map(value => value.trim());
+  const namedSeason = seasonTitle && !/^season\s*\d+$/i.test(seasonTitle) ? seasonTitle : undefined;
+  const seasonAliases = namedSeason && identity.season > 1
+    ? baseTitles.slice(0, 2).flatMap(base => [`${base} ${namedSeason}`, `${base} ${namedSeason.replace(/^the\s+/i, "")}`])
+    : [];
+  const titles = [...new Set([...seasonAliases, ...baseTitles, ...(namedSeason ? [namedSeason] : [])])].slice(0, 8);
   if (!titles.length) throw new Error("TMDB is missing the title of this release.");
   if (isMovie) {
     return { titles, date: title.release_date, episodes: [], lastEpisode: 0, seasonCount: 1, absoluteStart: 1 };
@@ -81,8 +85,9 @@ export async function animeMetadata(identity: AnimeIdentity): Promise<AnimeMetad
   const summary = seasons.find(item => item.season_number === identity.season);
   const episodes = (season?.episodes ?? []).filter(episode => Number.isSafeInteger(episode.episode_number) && episode.episode_number > 0 &&
     (episode.season_number === undefined || episode.season_number === identity.season)).sort((a, b) => a.episode_number - b.episode_number);
-  const firstDate = episodes.find(entry => entry.episode_number === 1)?.air_date ?? season?.air_date ?? summary?.air_date;
-  const seriesDate = seasons.find(entry => entry.season_number === 1)?.air_date ?? title.first_air_date;
+  // Older TMDB entries sometimes contain an empty or partial episode date.
+  const seriesDate = [title.first_air_date, seasons.find(entry => entry.season_number === 1)?.air_date].find(value => !!releaseDate(value));
+  const firstDate = [episodes.find(entry => entry.episode_number === 1)?.air_date, season?.air_date, summary?.air_date, identity.season === 1 ? seriesDate : undefined].find(value => !!releaseDate(value));
   const seasonCount = Number.isSafeInteger(summary?.episode_count) && summary!.episode_count! > 0 ? summary!.episode_count! : null;
   const lastEpisode = Math.max(seasonCount ?? 0, episodes.at(-1)?.episode_number ?? 0);
   if (!lastEpisode) throw new Error("TMDB has no episode list for this season.");

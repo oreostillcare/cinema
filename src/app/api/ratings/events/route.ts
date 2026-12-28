@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  try { requireUser(request); } catch { return Response.json({ error: "Sign in required" }, { status: 401 }); }
+  try { requireUser(request); } catch { return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } }); }
   const params = new URL(request.url).searchParams;
   const keys = params.get("titles")?.split(",") ?? [];
   if (params.size !== 1 || !keys.length || keys.length > RATING_STREAM_BATCH_SIZE) {

@@ -30,6 +30,8 @@ export interface ProviderInput extends IframeSettings {
   animeSubtitleTemplate: string | null;
 }
 export interface Provider extends ProviderInput {
+  /** Server-derived download permission; never accepted from provider input. */
+  downloadEnabled?: boolean;
   id: string;
   priority: number;
   createdAt: number;

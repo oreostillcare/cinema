@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { SearchResult } from "../../api/tmdb";
+import { recommendationsTmdb, type SearchResult } from "../../api/tmdb";
+import { localLibrary } from "../../lib/browserActivity";
 import { Navbar } from "../layout/Navbar";
 import { HeroSection } from "../layout/HeroSection";
 import { PosterCarousel } from "../rows/PosterCarousel";
 import { WatchlistRow } from "../rows/WatchlistRow";
-import { RecentlyPlayedRow } from "../rows/RecentlyPlayedRow";
+import { AnimeSchedule } from "../rows/AnimeSchedule";
 import { ContinueWatching } from "../rows/ContinueWatching";
 import { Attribution } from "../layout/Attribution";
 import { playerHref } from "../../lib/playerNavigation";
@@ -23,7 +24,6 @@ const rows = [
   { key: "trendingSeries", title: "Trending TV Series", href: "/browse/trending/tv" },
   { key: "recent", title: "Recently Released", href: "/discover/recent" },
   { key: "anime", title: "Popular Anime", href: "/discover/anime" },
-  { key: "airing", title: "Currently Airing Anime", href: "/discover/airing" },
   { key: "korean", title: "Korean Dramas", href: "/discover/kdrama" },
   { key: "asian", title: "Asian Dramas", href: "/discover/asian" },
   { key: "topRated", title: "Top Rated", href: "/browse/top-rated/movie" },
@@ -35,6 +35,14 @@ export default function HomePage() {
   const router = useRouter();
   const pageRef = useBrowseScroll();
   const [feed, setFeed] = useState<Feed | null>(homeCache);
+  const [recommended,setRecommended] = useState<SearchResult[]>([]);
+  useEffect(()=>{
+    const seed=localLibrary("history")[0];
+    if (!seed) return;
+    let active=true;
+    recommendationsTmdb(seed.type,seed.id).then(data=>{if(active)setRecommended(data.results.slice(0,16));}).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
   const [failed, setFailed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -65,7 +73,7 @@ export default function HomePage() {
   const collections = feed?.collections ?? {};
   const featured = collections.featured ?? [];
   return <main ref={pageRef} className="home-page min-h-screen overflow-x-hidden bg-[#0a0a0a] text-white [--home-gutter:var(--browse-gutter)]">
-    <Navbar onSearchOpen={() => setSearchOpen(true)} />
+    <Navbar />
     {searchOpen && <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onOpenTitle={open} />}
     {featured.length ? <HeroSection items={featured} onPlay={item => router.push(playerHref(item.type, item.id), { scroll: false })} onDetails={open} rotationSuspended={searchOpen} /> :
       <section className="relative flex min-h-[50svh] flex-col justify-end bg-[radial-gradient(ellipse_at_75%_25%,#292842,#0a0a0a_70%)] px-[var(--browse-gutter)] pb-10 pt-28">
@@ -76,9 +84,9 @@ export default function HomePage() {
     <div className="mx-auto max-w-[1920px]">
       <ContinueWatching />
       <WatchlistRow onOpen={open} />
-      <PosterCarousel title="Recommended for You" items={collections.recommended ?? []} onOpen={open} positionKey="home:recommended" />
+      <AnimeSchedule />
+      <PosterCarousel title="Recommended for You" items={recommended} onOpen={open} positionKey="home:recommended" />
       {rows.map(row => <PosterCarousel key={row.key} title={row.title} items={(collections[row.key] ?? []).slice(0, 16)} loading={!feed && !failed} onOpen={open} positionKey={`home:${row.key}`} rightContent={<Link href={row.href} className="text-xs font-medium text-zinc-400 hover:text-violet-300">See all ›</Link>} />)}
-      <RecentlyPlayedRow onOpen={open} />
       <div className="px-[var(--browse-gutter)] py-5"><Link href="/browse/genre/movie" className="cinema-secondary">Browse by Genre</Link></div>
       <Attribution />
     </div>

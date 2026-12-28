@@ -23,9 +23,20 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
   const [seasonCounts, setSeasonCounts] = useState<Record<string, number | null>>({});
   const [detailsFocused, setDetailsFocused] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [visible,setVisible] = useState(false);
+  const heroRef = useRef<HTMLElement>(null);
+  const requestedSeasons = useRef(new Set<string>());
+  useEffect(()=>{
+    const node=heroRef.current; if(!node)return;
+    let intersecting=false;
+    const update=()=>setVisible(intersecting && document.visibilityState==="visible");
+    const observer=new IntersectionObserver(entries=>{intersecting=!!entries[0]?.isIntersecting;update();},{threshold:0.35});
+    observer.observe(node); document.addEventListener("visibilitychange",update);
+    return ()=>{observer.disconnect();document.removeEventListener("visibilitychange",update);};
+  },[]);
   const requestedTitles = useRef(new Set<string>());
   const railRef = useRef<HTMLDivElement>(null);
-  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length, paused || detailsFocused || rotationSuspended);
+  const { activeIdx, prevIdx, goTo } = useSlideshow(top10.length, paused || detailsFocused || rotationSuspended || !visible, 700, 10000);
   const active = top10[activeIdx];
   const next = top10[(activeIdx + 1) % top10.length];
   const previous = prevIdx === null ? null : top10[prevIdx];
@@ -42,14 +53,18 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
         .then(({ logoUrl }) => setLogos(loaded => ({ ...loaded, [key]: logoUrl })))
         .catch(() => {});
 
-      if (item.type === "tv") {
-        getTvDetails(item.id)
-          .then(details => setSeasonCounts(loaded => ({ ...loaded, [key]: details.number_of_seasons ?? null })))
-          .catch(() => {});
-      }
     }
   }, [active, next]);
 
+  useEffect(()=>{
+    if (!active || !visible || active.type!=="tv") return;
+    const key=titleKey(active);
+    if (requestedSeasons.current.has(key)) return;
+    requestedSeasons.current.add(key);
+    void getTvDetails(active.id).then(details=>{
+      setSeasonCounts(previous=>({...previous,[key]:details.number_of_seasons ?? null}));
+    }).catch(()=>{});
+  },[active,visible]);
   useEffect(() => {
     const rail = railRef.current;
     const poster = rail?.children[activeIdx];
@@ -72,7 +87,7 @@ export function HeroSection({ items, onPlay, onDetails, rotationSuspended = fals
   const artwork = active.backdrop ?? active.poster;
 
   return (
-    <section className={styles.hero} aria-labelledby="home-top-ten">
+    <section ref={heroRef} className={styles.hero} aria-labelledby="home-top-ten">
       <div className={styles.artwork} aria-hidden="true">
         {previousArt && <img src={previousArt} alt="" width={1280} height={720} className={previous?.backdrop ? undefined : styles.portraitBackdrop} />}
         {artwork && (

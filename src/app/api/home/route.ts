@@ -1,15 +1,13 @@
 import { routeHandler } from "@/lib/server/routeHandler";
-import { discoverCatalog, getPopular, getRecommendations, getTopRated, getTrending } from "@/lib/server/tmdbService";
-import { listLibrary } from "@/lib/server/library";
+import { discoverCatalog, getPopular, getTopRated, getTrending } from "@/lib/server/tmdbService";
 
-export const GET = routeHandler({}, async (_, __, user) => {
-  const seed = listLibrary(user.id, "history", 1).results[0] ?? listLibrary(user.id, "watchlist", 1).results[0];
+export const GET = routeHandler({}, async () => {
   const tasks = {
     featured: getTrending("all", "day"), trendingMovies: getTrending("movie", "day"), popularMovies: getPopular("movie"),
     trendingSeries: getTrending("tv", "day"), recent: discoverCatalog("recent", "movie", {}),
-    anime: discoverCatalog("anime", "tv", {}), airing: discoverCatalog("airing", "tv", {}),
+    anime: discoverCatalog("anime", "tv", {}), 
     korean: discoverCatalog("kdrama", "tv", {}), asian: discoverCatalog("asian", "tv", {}),
-    topRated: getTopRated("movie"), recommended: seed ? getRecommendations(seed.id, seed.type) : Promise.resolve({ results: [] }),
+    topRated: getTopRated("movie"), recommended: Promise.resolve({ results: [] }),
   };
   const entries = Object.entries(tasks);
   const settled = await Promise.allSettled(entries.map(([, promise]) => promise));

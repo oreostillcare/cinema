@@ -9,6 +9,7 @@ import { type TmdbMovie, useTitleDetails } from "../../hooks/useTitleDetails";
 import { useTitleMeta } from "../../hooks/useTitleMeta";
 import { useWatchlist } from "../../hooks/useWatchlist";
 import { playerHref } from "../../lib/playerNavigation";
+import { localLibrary, localTitle, setLocalTitle } from "../../lib/browserActivity";
 import { refreshWatchlist, setWatchlistSaved } from "../../lib/watchlist";
 import { ActorCard } from "../cards/ActorCard";
 import { HeroDetails } from "../layout/HeroDetails";
@@ -58,17 +59,16 @@ function TitleDetails({ type, tmdbId }: { type: string; tmdbId: number }) {
   const recommendations = useRecommendations(tmdbId, type);
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/library/favorite", { signal: controller.signal }).then(r => r.json()).then(data => setFavorite((data.results ?? []).some((item: { type: string; id: number }) => item.type === type && item.id === tmdbId))).catch(() => {});
-    if (data && !isError) void fetch(`/api/library/viewed?type=${type}&id=${tmdbId}`, { method: "PUT", signal: controller.signal }).catch(() => {});
-    return () => controller.abort();
+    if (type !== "movie" && type !== "tv") return;
+    setFavorite(localLibrary("favorite").some(item => item.type === type && item.id === tmdbId));
+    if (data && !isError && !("__error" in data)) setLocalTitle("viewed",localTitle(type,tmdbId,data));
   }, [type, tmdbId, data, isError]);
 
   async function toggleFavorite() {
     setFavoriteBusy(true); setFavoriteError("");
     try {
-      const response = await fetch(`/api/library/favorite?type=${type}&id=${tmdbId}`, { method: favorite ? "DELETE" : "PUT" });
-      if (!response.ok) throw new Error("Could not update favorites.");
+      if ((type !== "movie" && type !== "tv") || !data || "__error" in data) throw new Error("Title details are unavailable.");
+      setLocalTitle("favorite",localTitle(type,tmdbId,data),!favorite);
       setFavorite(!favorite);
     } catch (error) { setFavoriteError((error as Error).message); } finally { setFavoriteBusy(false); }
   }

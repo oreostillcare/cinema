@@ -3,9 +3,9 @@ import { providerUrl } from "../../providers/templates";
 import type { ProviderInput } from "../../providers/types";
 import ServiceError from "../ServiceError";
 
-export function approvedOrigins() {
+function parseOriginList(raw: string | undefined) {
   const origins = new Set<string>();
-  for (const entry of (process.env.CINEMA_PROVIDER_DOMAINS ?? "").split(",")) {
+  for (const entry of (raw ?? "").split(",")) {
     if (!entry.trim()) continue;
     try {
       const value = entry.trim();
@@ -14,6 +14,15 @@ export function approvedOrigins() {
     } catch { /* An invalid configuration grants no access. */ }
   }
   return origins;
+}
+
+export function approvedOrigins() { return parseOriginList(process.env.CINEMA_PROVIDER_DOMAINS); }
+
+export function isApprovedDownloadOrigin(url: string) {
+  try {
+    const origin = providerUrl(url).origin;
+    return approvedOrigins().has(origin) && parseOriginList(process.env.CINEMA_DOWNLOAD_ORIGINS).has(origin);
+  } catch { return false; }
 }
 
 export function isApprovedProvider(url: string) {

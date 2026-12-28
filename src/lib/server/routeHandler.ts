@@ -26,7 +26,11 @@ export function routeHandler(
       return Response.json(body, { status: code, headers: { "Cache-Control": "no-store" } });
     };
     try {
-      const user = requireUser(request);
+      // Only the catalog and playback GET routes are available without login.
+      // Account, library and progress APIs still require a real authenticated user.
+      const path = new URL(request.url).pathname;
+      const guestRead = request.method === "GET" && (/^\/api\/(?:tmdb|streams)\//.test(path) || ["/api/home","/api/discover","/api/anilist"].includes(path));
+      const user: User = guestRead ? {id:"__cinema_guest__",username:"guest",role:"viewer"} : requireUser(request);
       const params = await context.params;
       const query: Query = {};
       for (const [key, value] of new URL(request.url).searchParams) {

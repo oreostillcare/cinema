@@ -1,9 +1,9 @@
 import "server-only";
-import type { AnimeEpisodeMapping, AnimeIdentity, AnimeSource, AnimeSourceResult, AnimeTitleMapping, AnimeVariant } from "../../providers/anime";
+import type { AnimeEpisodeMapping, AnimeIdentity, AnimeSource, AnimeSourceResult, AnimeTitleMapping, AnimeVariant, AnimeViewerChoice } from "../../providers/anime";
 import { resolveAnimeTemplate } from "../../providers/anime";
 import type { Provider } from "../../providers/types";
 import { hasDedicatedAnime, resolveTemplate } from "../../providers/templates";
-import { providers } from "./service";
+import { providers, publicProvider } from "./service";
 import { animeMappingsFor } from "./animeMappings";
 import { confirmedAnimeMapping, type ConfirmedAnimeMapping } from "./animeAutoMapping";
 import { isApprovedProvider, isCinemaHost } from "./allowlist";
@@ -78,7 +78,7 @@ function sourceFor(provider: Provider, identity: AnimeIdentity, title?: AnimeTit
   return variants;
 }
 
-export async function animeSources(request: Request, identity: AnimeIdentity): Promise<AnimeSourceResult> {
+export async function animeSources(request: Request, identity: AnimeIdentity, choice?: AnimeViewerChoice): Promise<AnimeSourceResult> {
   const catalog = () => providers().list().filter(provider => hasDedicatedAnime(provider) || provider.animeEnabled);
   const initial = catalog();
   if (!initial.length) return { sources: [], emptyReason: identity.type === "tv" ? "No anime provider is configured for episodes. Add a dedicated anime source or enable anime for an authorized TV episode template." : "No anime provider is configured. Add a dedicated source for this anime film." };
@@ -88,14 +88,14 @@ export async function animeSources(request: Request, identity: AnimeIdentity): P
     !isApprovedProvider(provider.baseUrl) ? "The provider’s origin is missing from Cinema’s server allowlist." :
       provider.playbackMode === "embed" && isCinemaHost(provider.baseUrl, request) ? "An embedded provider must use a different hostname from Cinema." : undefined;
   const automatic = initial.some(provider => !blocked(provider) && needsMetadata(provider, identity, title, episodes.get(provider.id)))
-    ? await confirmedAnimeMapping(identity) : undefined;
+    ? await confirmedAnimeMapping(identity, choice) : undefined;
   // Keep edits made by the administrator while the metadata lookup was in flight.
   const current = automatic ? animeMappingsFor(identity) : { title, episodes };
   const sources = (automatic ? catalog() : initial).map((provider): AnimeSource => {
     const unavailable = (unavailableReason: string): AnimeSource => ({ provider: { id: provider.id, name: provider.name }, variants: [], unavailableReason });
     const reason = blocked(provider);
     if (reason) return unavailable(reason);
-    try { return { provider: { ...provider, iframeDocumentation: null }, variants: sourceFor(provider, identity, current.title, current.episodes.get(provider.id), automatic?.mapping, automatic?.reason) }; }
+    try { return { provider: publicProvider(provider), variants: sourceFor(provider, identity, current.title, current.episodes.get(provider.id), automatic?.mapping, automatic?.reason) }; }
     catch (error) { return unavailable((error as Error).message); }
   });
   return { sources, review: automatic?.review };

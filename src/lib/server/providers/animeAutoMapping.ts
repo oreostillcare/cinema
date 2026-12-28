@@ -2,9 +2,9 @@ import "server-only";
 import { getDatabase } from "../db/connection";
 import { transaction } from "../db/transactions";
 import ServiceError from "../ServiceError";
-import type { AnimeEpisodeRange, AnimeIdentity, AnimeMatchReview } from "../../providers/anime";
+import type { AnimeEpisodeRange, AnimeIdentity, AnimeMatchReview, AnimeViewerChoice } from "../../providers/anime";
 import { animeMetadata, type AnimeMetadata } from "./animeMetadata";
-import { coversEpisode, rankCandidates, type AniListMedia } from "./animeRanking";
+import { automaticCandidate, coversEpisode, rankCandidates, type AniListMedia } from "./animeRanking";
 import { WindowLimiter } from "./rateLimit";
 
 export type ConfirmedAnimeMapping = AnimeEpisodeRange & { anilistId: number; malId: number | null; absoluteStart: number | null };
@@ -98,26 +98,39 @@ function saveMapping(identity: AnimeIdentity, mapping: ConfirmedAnimeMapping, ex
   }, "IMMEDIATE");
 }
 
-export async function confirmedAnimeMapping(identity: AnimeIdentity): Promise<Result> {
+export async function confirmedAnimeMapping(identity: AnimeIdentity, choice?: AnimeViewerChoice): Promise<Result> {
   const cached = savedMapping(identity);
   if (cached) return { mapping: cached };
   try {
     const { metadata, ranked } = await lookup(identity);
     if (identity.episode > metadata.lastEpisode) return { reason: `TMDB episode ${identity.episode} is outside the ${metadata.lastEpisode} episodes known for this season.` };
-    const plausible = ranked.filter(candidate => candidate.anchored && candidate.canAutoMap && (!candidate.range || coversEpisode(candidate.range, identity.episode)));
-    const [match] = plausible;
-    if (plausible.length === 1 && match.range) {
+    const match = automaticCandidate(ranked, identity.episode);
+    if (match?.range) {
       const { anilistId, malId, range } = match;
       const mapping = saveMapping(identity, { ...range, anilistId, malId, absoluteStart: metadata.absoluteStart }, Date.now() + (match.cacheForDay || !malId ? 1 : 30) * day);
       if (mapping) return { mapping };
     }
-    const reason = plausible.length > 1 ? "Multiple AniList entries match this release. An administrator needs to confirm the correct entry and episode range."
-      : ranked.length ? "AniList found related entries, but the release or episode range needs confirmation before playback."
-        : "AniList returned no sufficiently related titles. Add a verified title mapping in Manage Sources.";
+    // Viewer choices are validated against the metadata search and are transient.
+    // They never write to the shared mapping database or override an admin mapping.
+    if (choice) {
+      const chosen = ranked.find(candidate => candidate.anilistId === choice.anilistId && candidate.selectable);
+      if (chosen?.range && coversEpisode(chosen.range, identity.episode)) {
+        return { mapping: { ...chosen.range, anilistId: chosen.anilistId, malId: chosen.malId, absoluteStart: metadata.absoluteStart } };
+      }
+      const selectedEpisode = choice.providerEpisode;
+      if (chosen && !chosen.range && identity.type === "tv" && selectedEpisode && Number.isSafeInteger(selectedEpisode) && selectedEpisode > 0 &&
+          (!chosen.episodeCount || selectedEpisode <= chosen.episodeCount)) {
+        return { mapping: { firstTmdbEpisode: identity.episode, lastTmdbEpisode: identity.episode, firstProviderEpisode: selectedEpisode, anilistId: chosen.anilistId, malId: chosen.malId, absoluteStart: metadata.absoluteStart } };
+      }
+    }
+    const reason = ranked.filter(candidate => candidate.anchored && candidate.canAutoMap && coversEpisode(candidate.range, identity.episode)).length > 1
+      ? "Multiple AniList entries match this release. Choose a matching release to try on this device."
+      : ranked.length ? "The correct release or episode range is uncertain. Choose a matching release to try on this device."
+      : "AniList returned no sufficiently related titles. The release may be missing from the catalog.";
     const candidates = [...ranked].sort((a, b) => Number(coversEpisode(b.range, identity.episode)) - Number(coversEpisode(a.range, identity.episode)) || b.score - a.score)
-      .slice(0, 6).map(({ anilistId, malId, title, alternateTitles, format, premiere, episodeCount, evidence, range }) =>
-        ({ anilistId, malId, title, alternateTitles, format, premiere, episodeCount, evidence, range }));
-    return { reason, review: candidates.length ? { reason, candidates, tmdbLastEpisode: metadata.lastEpisode, absoluteStart: metadata.absoluteStart } : undefined };
+      .slice(0, 6).map(({ anilistId, malId, title, alternateTitles, format, premiere, episodeCount, evidence, range, selectable }) =>
+        ({ anilistId, malId, title, alternateTitles, format, premiere, episodeCount, evidence, range, selectable }));
+    return { reason, review: candidates.length ? { reason, candidates, tmdbLastEpisode: metadata.lastEpisode, absoluteStart: metadata.absoluteStart, tmdbTitle: metadata.titles[0], tmdbPremiere: metadata.date, tmdbSeriesPremiere: metadata.seriesDate } : undefined };
   } catch (error) {
     return { reason: error instanceof Error ? error.message : "The metadata match could not be confirmed." };
   }

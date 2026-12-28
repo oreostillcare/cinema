@@ -4,16 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import type Hls from "hls.js";
 import type { Provider, MediaType } from "@/lib/providers/types";
 import { resolveTemplate } from "@/lib/providers/templates";
-import { recordRecentlyPlayed } from "@/lib/recentlyPlayed";
-import type { Progress } from "../rows/ContinueWatching";
+import { localProgress, saveLocalProgress, rememberPlayback } from "@/lib/browserActivity";
+import type { SearchResult } from "@/api/tmdb";
 
-type Props = { url: string; provider: Provider; type: MediaType; id: number; season: number; episode: number; preferences: { subtitleLanguage?: string; subtitleSize?: string; subtitleStyle?: string; audioPreference?: string; autoNext?: boolean }; subtitleUrls?: Partial<Record<"en" | "fil", string>>; next: () => void; hasNext: boolean };
+type Props = { historyTitle: SearchResult; url: string; provider: Provider; type: MediaType; id: number; season: number; episode: number; preferences: { subtitleLanguage?: string; subtitleSize?: string; subtitleStyle?: string; audioPreference?: string; autoNext?: boolean }; subtitleUrls?: Partial<Record<"en" | "fil", string>>; next: () => void; hasNext: boolean };
 
 function srtToVtt(text: string) {
   return `WEBVTT\n\n${text.replace(/^\uFEFF/, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`;
 }
 
-export default function DirectPlayer({ url, provider, type, id, season, episode, preferences, subtitleUrls, next, hasNext }: Props) {
+export default function DirectPlayer({ historyTitle, url, provider, type, id, season, episode, preferences, subtitleUrls, next, hasNext }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const hls = useRef<Hls | null>(null);
   const lastSave = useRef(0);
@@ -35,12 +35,9 @@ export default function DirectPlayer({ url, provider, type, id, season, episode,
   const safeEpisode = type === "tv" ? episode : 0;
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/progress", { signal: controller.signal }).then(r => r.json()).then(data => {
-      const saved = (data.results as Progress[] | undefined)?.find(p => p.type === type && p.id === id && p.season === safeSeason && p.episode === safeEpisode && !p.watched);
-      setResume(saved?.position ?? 0);
-    }).catch(() => {}).finally(() => { if (!controller.signal.aborted) setResumeLoaded(true); });
-    return () => controller.abort();
+    const saved = localProgress().find(p => p.type === type && p.id === id && p.season === safeSeason && p.episode === safeEpisode && !p.watched);
+    setResume(saved?.position ?? 0);
+    setResumeLoaded(true);
   }, [type, id, safeSeason, safeEpisode]);
 
   useEffect(() => {
@@ -94,7 +91,7 @@ export default function DirectPlayer({ url, provider, type, id, season, episode,
     const persist = () => {
       const snapshot = recorded.current && Number.isFinite(element.duration) && element.duration > 0 ? { position: Math.min(element.currentTime, element.duration), duration: element.duration, watched: element.ended } : lastProgress.current;
       if (!snapshot) return;
-      void fetch("/api/progress", { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, id, season: safeSeason, episode: safeEpisode, ...snapshot }) }).catch(() => {});
+      saveLocalProgress({ type, id, season: safeSeason, episode: safeEpisode, mode: "direct", ...snapshot });
     };
     window.addEventListener("pagehide", persist);
     return () => { window.removeEventListener("pagehide", persist); persist(); };
@@ -106,7 +103,7 @@ export default function DirectPlayer({ url, provider, type, id, season, episode,
     lastProgress.current = { position: Math.min(element.currentTime, element.duration), duration: element.duration, watched };
     if (!force && Date.now() - lastSave.current < 15000) return;
     lastSave.current = Date.now();
-    void fetch("/api/progress", { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, id, season: safeSeason, episode: safeEpisode, ...lastProgress.current }) }).catch(() => {});
+    saveLocalProgress({ type, id, season: safeSeason, episode: safeEpisode, mode: "direct", ...lastProgress.current });
   }
 
   function applyDelay(value: number) {
@@ -136,7 +133,7 @@ export default function DirectPlayer({ url, provider, type, id, season, episode,
     if (event.key.toLowerCase() === "m") { event.preventDefault(); element.muted = !element.muted; }
   }}>
     <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-xl bg-black">
-      <video ref={video} controls={started} playsInline preload="none" crossOrigin={hasExternalSubtitles ? "anonymous" : undefined} className={`max-h-full w-full object-contain subtitle-${preferences.subtitleSize ?? "medium"} subtitle-${preferences.subtitleStyle ?? "standard"}`} onLoadedMetadata={() => { if (video.current && resume > 0 && resume < video.current.duration - 10) video.current.currentTime = resume; }} onPlaying={() => { if (!recorded.current) { recorded.current = true; void recordRecentlyPlayed(type, id); } }} onTimeUpdate={() => save()} onPause={() => save(false, true)} onEnded={() => { save(true, true); if (preferences.autoNext && hasNext) next(); }} onError={() => { if (started && !hls.current) setError("This source could not play. Check its availability or try another source."); }}>
+      <video ref={video} controls={started} playsInline preload="none" crossOrigin={hasExternalSubtitles ? "anonymous" : undefined} className={`max-h-full w-full object-contain subtitle-${preferences.subtitleSize ?? "medium"} subtitle-${preferences.subtitleStyle ?? "standard"}`} onLoadedMetadata={() => { if (video.current && resume > 0 && resume < video.current.duration - 10) video.current.currentTime = resume; }} onPlaying={() => { if (!recorded.current) { recorded.current = true; rememberPlayback(historyTitle, safeSeason, safeEpisode, "direct"); } }} onTimeUpdate={() => save()} onPause={() => save(false, true)} onEnded={() => { save(true, true); if (preferences.autoNext && hasNext) next(); }} onError={() => { if (started && !hls.current) setError("This source could not play. Check its availability or try another source."); }}>
         {started && ["en", "fil"].map(language => { const src = subtitle(language); return src ? <track key={language} kind="subtitles" src={src} srcLang={language} label={language === "en" ? "English" : "Filipino"} default={preferences.subtitleLanguage === language && !file} onLoad={() => applyDelay(delay)} onError={() => setSubtitleError(`${language === "en" ? "English" : "Filipino"} subtitles are unavailable from this source.`)} /> : null; })}
         {file && <track key={file} kind="subtitles" src={file} srcLang="und" label="Uploaded subtitles" default onLoad={() => applyDelay(delay)} />}
       </video>

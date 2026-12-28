@@ -1,6 +1,10 @@
 ﻿"use client";
 
 import Link from "next/link";
+import { useEffect,useState } from "react";
+import { getActiveProfile } from "@/lib/activeProfile";
+import { type CinemaProfile } from "@/lib/profiles";
+import { ProfileAvatar } from "@/components/profiles/ProfileAvatar";
 import { usePathname } from "next/navigation";
 import { SearchIcon, SettingsIcon } from "../ui/Icons";
 import { Brand } from "./Brand";
@@ -16,6 +20,8 @@ const links = [
 
 export function Navbar({ onSearchOpen }: { onSearchOpen?: () => void; onSettingsOpen?: () => void } = {}) {
   const path = usePathname();
+  const [profile,setProfile]=useState<CinemaProfile|null>(null);
+  useEffect(()=>{setProfile(getActiveProfile());},[path]);
   return <>
     <header className="cinema-nav">
       <Link href="/" aria-label="Cinema home" className="shrink-0"><Brand /></Link>
@@ -24,6 +30,7 @@ export function Navbar({ onSearchOpen }: { onSearchOpen?: () => void; onSettings
       </nav>
       <div className="flex items-center gap-2">
         {onSearchOpen ? <button onClick={onSearchOpen} className="cinema-icon" aria-label="Search"><SearchIcon size={21} /></button> : <Link href="/search" className="cinema-icon" aria-label="Search"><SearchIcon size={21} /></Link>}
+        <Link href="/profiles" className="cinema-icon" aria-label="Switch profile" title={profile?`Switch profile (${profile.name})`:"Choose profile"}>{profile?<ProfileAvatar profile={profile} small/>:<span aria-hidden="true">♙</span>}</Link>
         <Link href="/settings" className="cinema-icon" aria-label="Settings"><SettingsIcon size={21} /></Link>
       </div>
     </header>

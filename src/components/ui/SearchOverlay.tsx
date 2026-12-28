@@ -5,6 +5,7 @@ import { type SearchResult } from "../../api/tmdb";
 import useDebounce from "../../hooks/useDebounce";
 import { useTmdbSearch } from "../../hooks/useTmdbSearch";
 import { SearchIcon, CloseIcon, PlayIcon, InfoIcon, ChevronDown, ClockIcon, CheckIcon } from "./Icons";
+import { activityPrefix } from "../../lib/activeProfile";
 import { useRecentQueries } from "../../hooks/useRecentQueries";
 import { LiveRating } from "./LiveRating";
 import { playerHref } from "../../lib/playerNavigation";
@@ -40,7 +41,7 @@ export function SearchOverlay({ open, onClose, onOpenTitle }: { open: boolean; o
   const trimmed = dq.trim();
 
   const { results, loading } = useTmdbSearch({ query: trimmed, type: filterType, enabled: trimmed.length >= 2 });
-  const { recent, commit, clear } = useRecentQueries(STORAGE_KEY);
+  const { recent, commit, clear } = useRecentQueries(activityPrefix()==="cinema:device:v1:"?STORAGE_KEY:activityPrefix()+"recentQueries");
   const [clearingRecentSnapshot, setClearingRecentSnapshot] = useState<string[] | null>(null);
   const visibleRecent = clearingRecentSnapshot ?? recent;
   const clearingRecent = clearingRecentSnapshot !== null;
