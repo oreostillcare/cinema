@@ -24,6 +24,7 @@ export type AnimeSource = { provider: Provider; variants: AnimeVariant[]; unavai
   { provider: Pick<Provider, "id" | "name">; variants: []; unavailableReason: string };
 export type AnimeEpisodeRange = { firstTmdbEpisode: number; lastTmdbEpisode: number; firstProviderEpisode: number };
 export type AnimeReleaseMapping = Omit<AnimeIdentity, "episode"> & AnimeEpisodeRange & { anilistId: number; malId: number | null };
+export type AnimeViewerChoice = { anilistId: number; providerEpisode?: number };
 export type AnimeMatchCandidate = {
   anilistId: number;
   malId: number | null;
@@ -34,6 +35,7 @@ export type AnimeMatchCandidate = {
   episodeCount: number | null;
   evidence: string[];
   range: AnimeEpisodeRange | null;
+  selectable?: boolean;
 };
 export type AnimeMatchReview = { reason: string; candidates: AnimeMatchCandidate[]; tmdbLastEpisode: number; absoluteStart: number | null; tmdbTitle?: string; tmdbPremiere?: string; tmdbSeriesPremiere?: string };
 export type AnimeSourceResult = { sources: AnimeSource[]; emptyReason?: string; review?: AnimeMatchReview };

@@ -69,9 +69,13 @@ export async function animeMetadata(identity: AnimeIdentity): Promise<AnimeMetad
   if (!title || !isAnimeMetadata(title)) throw new Error("TMDB does not identify this title as Japanese animation.");
 
   const seasonTitle = season?.name?.trim();
-  const titles = [...new Set([seasonTitle && !/^season\s*\d+$/i.test(seasonTitle) ? seasonTitle : undefined,
-    isMovie ? title.title : title.name, isMovie ? title.original_title : title.original_name, ...await loadAliases(identity)]
-    .filter((value): value is string => typeof value === "string" && !!value.trim()).map(value => value.trim()))].slice(0, 8);
+  const baseTitles = [isMovie ? title.title : title.name, isMovie ? title.original_title : title.original_name, ...await loadAliases(identity)]
+    .filter((value): value is string => typeof value === "string" && !!value.trim()).map(value => value.trim());
+  const namedSeason = seasonTitle && !/^season\s*\d+$/i.test(seasonTitle) ? seasonTitle : undefined;
+  const seasonAliases = namedSeason && identity.season > 1
+    ? baseTitles.slice(0, 2).flatMap(base => [`${base} ${namedSeason}`, `${base} ${namedSeason.replace(/^the\s+/i, "")}`])
+    : [];
+  const titles = [...new Set([...seasonAliases, ...baseTitles, ...(namedSeason ? [namedSeason] : [])])].slice(0, 8);
   if (!titles.length) throw new Error("TMDB is missing the title of this release.");
   if (isMovie) {
     return { titles, date: title.release_date, episodes: [], lastEpisode: 0, seasonCount: 1, absoluteStart: 1 };

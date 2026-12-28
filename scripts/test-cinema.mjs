@@ -38,7 +38,7 @@ function installAniListFixtures() {
       if (matching) entries = [base, { ...base, id: 11, startDate: { year: 2025, month: 6, day: 2 } }, { ...base, id: 13, format: "MOVIE" }, { ...base, id: 14, title: { english: "Fixture Confirmed Series Season 3" } }];
       if (title === "Fixture Ambiguous Series") entries = [base, { ...base, id: 76544, idMal: 54322, episodes: 4, title: { english: title, native: "別の公開版" } }];
       if (title === "Jizoku no Fixture") entries = [{ ...base, id: 80, idMal: 81, episodes: 12, status: "RELEASING", nextAiringEpisode: { episode: 4 }, title: { english: "Fixture in Production", romaji: title, native: "継続のテスト" } }];
-      if (title === "Fixture Split") entries = [{ ...base, id: 91, episodes: 3, title: { english: `${title} Part 1` } }, { ...base, id: 92, episodes: 3, title: { english: `${title} Part 2` }, startDate: { year: 2025, month: 4, day: 2 } }];
+      if (title === "Fixture Split") entries = [{ ...base, id: 91, episodes: 6, title: { english: `${title} Part 1` } }, { ...base, id: 92, episodes: 3, title: { english: `${title} Part 2` }, startDate: { year: 2025, month: 4, day: 2 } }];
       if (title === "Fixture Continuing") entries = [{ ...base, id: 93, episodes: 8, startDate: { year: 2024, month: 1, day: 2 } }];
       return [key.replace("title", "result"), { media: entries }];
     }));
@@ -229,7 +229,7 @@ async function checkAnimeMappings(admin, viewer, regular) {
   const getSources = async () => (await (await request(animeEndpoint, { cookie: viewer })).json()).sources;
   const source = (results, provider) => results.find(item => item.provider.id === provider.id);
   await request(mappings, { cookie: viewer, status: 403 });
-  await request(animeEndpoint, { status: 401 });
+  await request(animeEndpoint, { status: 200 });
   await request(animeEndpoint.replace("episode=2", "episode=0"), { cookie: viewer, status: 400 });
   await request(`/api/providers/${regular.id}`, { method: "PATCH", cookie: admin, body: { animeEnabled: false } });
   const empty = await (await request(animeEndpoint, { cookie: viewer })).json();
@@ -282,6 +282,13 @@ async function checkAnimeMappings(admin, viewer, regular) {
   const reviewPath = `/api/providers/anime?type=tv&tmdbId=${ambiguousAnime.id}&season=1&episode=2`;
   const { review } = await (await request(reviewPath, { cookie: viewer })).json();
   assert.deepEqual(review.candidates.map(candidate => candidate.anilistId), [76543, 76544]);
+  const guestChoice = (await (await request(reviewPath + "&candidateId=76544")).json()).sources;
+  assert.equal(source(guestChoice, catalogEntry).variants[0].url, "https://example.net/entry/76544/2");
+  const unchanged = await (await request(reviewPath)).json();
+  assert.match(source(unchanged.sources, anilist).unavailableReason, /Multiple AniList entries match/);
+  const unknownChoice = await (await request(reviewPath + "&candidateId=99999")).json();
+  assert.match(source(unknownChoice.sources, anilist).unavailableReason, /Multiple AniList entries match/);
+  await request(reviewPath + "&candidateId=invalid", { status: 400 });
   const choice = { type: "tv", tmdbId: ambiguousAnime.id, season: 1, episode: 2, anilistId: 76544, firstTmdbEpisode: 1, lastTmdbEpisode: 2, firstProviderEpisode: 1 };
   await request(mappings, { method: "PUT", cookie: viewer, body: { kind: "release", mapping: choice }, status: 403 });
   await update("release", { ...choice, anilistId: 99999 }, "PUT", 400);

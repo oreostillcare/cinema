@@ -218,7 +218,7 @@ export default function PlayerPage({ type: playbackType, id, season, episode }: 
   const isAnime = !!(details.data && !details.isError && "genres" in details.data && details.data.genres?.some(g => g.id === 16) && "original_language" in details.data && details.data.original_language === "ja");
   const historyTitle = localTitle(playbackType, id, details.data && !details.isError && !("__error" in details.data) ? details.data : null);
   const playback = useProviderPlayback(playbackType, id, season, episode, isAnime, !!details.data);
-  const matchReview = playback.animeReview && <AnimeMatchReviewPanel review={playback.animeReview} identity={{ type: playbackType, tmdbId: id, season, episode }} admin={playback.admin} onConfirmed={playback.refresh} />;
+  const matchReview = playback.animeReview && <AnimeMatchReviewPanel review={playback.animeReview} identity={{ type: playbackType, tmdbId: id, season, episode }} admin={playback.admin} onConfirmed={playback.refresh} onChoose={playback.chooseAnimeRelease} />;
   const preferredAudio = playback.preferences.audioPreference;
   const selectedAudio = playback.selectedAnimeAudio;
   const downloadHref = authorizedDownloadHref(playback.selected, playback.url);
